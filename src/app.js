@@ -1000,7 +1000,7 @@ async function deleteTicketEditorTemplate(){
   .eq("organization_id",currentProfile.organization_id);
  if(error){say("ticketEditorMessage",error.message,true);return;}
  ticketTemplates=ticketTemplates.filter(item=>item.id!==ticketEditorTemplateId);
- ticketEditorTemplateId="";ticketEditorDesign=createDefaultTicketDesign();ticketEditorSelectedId="";
+ ticketEditorTemplateId="";ticketEditorDesign=createBlankTicketDesign();ticketEditorSelectedId="";ticketEditorResetHistory();
  ticketSettings.template="classic";ticketSettings.customTemplateId=null;ticketSettings.customDesign=null;ticketSettings.customTemplateName="";
  saveTicketSettings();refreshTicketTemplateOptions();renderTicketPreview();
  $("ticketEditorName").value="";$("ticketEditorDeleteBtn").classList.add("hidden");
