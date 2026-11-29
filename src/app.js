@@ -942,11 +942,13 @@ function ticketEditorPointerMove(ev){
  if(drag.resize){
   e.w=Math.min(100-drag.x,Math.max(1,drag.w+dx));
   e.h=Math.min(100-drag.y,Math.max(1,drag.h+dy));
-  e.w=Math.max(1,snapTo(e.w));e.h=Math.max(1,snapTo(e.h));
+  e.w=Math.min(100-drag.x,Math.max(1,snapTo(e.w)));
+  e.h=Math.min(100-drag.y,Math.max(1,snapTo(e.h)));
  }else{
   e.x=Math.min(100-e.w,Math.max(0,drag.x+dx));
   e.y=Math.min(100-e.h,Math.max(0,drag.y+dy));
-  e.x=snapTo(e.x);e.y=snapTo(e.y);
+  e.x=Math.min(100-e.w,Math.max(0,snapTo(e.x)));
+  e.y=Math.min(100-e.h,Math.max(0,snapTo(e.y)));
  }
  const node=$("ticketEditorStage").querySelector('[data-design-id="'+drag.id+'"]');
  if(node){node.style.left=e.x+"%";node.style.top=e.y+"%";node.style.width=e.w+"%";node.style.height=e.h+"%";}
