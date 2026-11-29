@@ -838,7 +838,7 @@ function updateTicketEditorGlobal(){
  d.cornerRadiusMm=Number($("ticketCornerRadius").value)||0;
  d.borderWidthMm=Number($("ticketBorderWidth").value)||0;
  d.borderColor=$("ticketBorderColor").value;
- ticketEditorDesign=normalizeTicketDesign(d);
+ ticketEditorDesign=normalizeTicketDesign(d);ticketEditorCommitHistory();
  renderTicketEditorControls();renderTicketEditorStage();
 }
 function updateTicketEditorElement(){
@@ -1103,9 +1103,9 @@ function bindTicketEditorEvents(){
  globalLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorGlobal);$(id).addEventListener("change",updateTicketEditorGlobal);});
  const globalNumberIds=["ticketCanvasWidth","ticketCanvasHeight","ticketGradientAngle","ticketCornerRadius","ticketBorderWidth"];
  globalNumberIds.forEach(id=>$(id).addEventListener("change",updateTicketEditorGlobal));
- const propertyLiveIds=["ticketPropText","ticketPropFontFamily","ticketPropFontWeight","ticketPropColor","ticketPropAlign","ticketPropVAlign","ticketPropLogoSource","ticketPropLogoFit","ticketPropShape","ticketPropFill","ticketPropStroke","ticketPropRadius","ticketPropQrBackground","ticketPropQrBorder","ticketPropQrRadius"];
- propertyLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorElement);$(id).addEventListener("change",updateTicketEditorElement);});
- const propertyNumberIds=["ticketPropX","ticketPropY","ticketPropW","ticketPropH","ticketPropFontSize","ticketPropStrokeWidth","ticketPropQrBorderWidth"];
+ const propertyLiveIds=["ticketPropText","ticketPropFontFamily","ticketPropFontWeight","ticketPropColor","ticketPropAlign","ticketPropVAlign","ticketPropItalic","ticketPropUppercase","ticketPropShadow","ticketPropShadowColor","ticketPropLogoSource","ticketPropLogoFit","ticketPropImageFit","ticketPropImagePosition","ticketPropImageBorder","ticketPropShape","ticketPropFill","ticketPropStroke","ticketPropRadius","ticketPropQrBackground","ticketPropQrBorder","ticketPropQrRadius"];
+ propertyLiveIds.forEach(id=>{$(id).addEventListener("change",updateTicketEditorElement);});
+ const propertyNumberIds=["ticketPropX","ticketPropY","ticketPropW","ticketPropH","ticketPropRotation","ticketPropOpacity","ticketPropFontSize","ticketPropLetterSpacing","ticketPropLineHeight","ticketPropStrokeWidth","ticketPropQrBorderWidth","ticketPropImageBorderWidth","ticketPropImageRadius"];
  propertyNumberIds.forEach(id=>$(id).addEventListener("change",updateTicketEditorElement));
  $("ticketEditorStage").addEventListener("pointerdown",ticketEditorPointerDown);
  $("ticketEditorStage").addEventListener("pointermove",ticketEditorPointerMove);
