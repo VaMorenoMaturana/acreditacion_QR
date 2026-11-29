@@ -629,7 +629,8 @@ function applyTicketEditorPreset(preset){
 }
 function ticketEditorZoomChange(delta){ticketEditorSetZoom(ticketEditorZoom+delta);}
 function ticketEditorKeydown(ev){
- if($("ticketEditorPanel").classList.contains("hidden")||!ticketEditorIsAdmin())return;
+ const panel=$("ticketEditorPanel");
+ if(panel.classList.contains("hidden")||!panel.contains(ev.target)||!ticketEditorIsAdmin())return;
  const target=ev.target,typing=target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable);
  const mod=ev.metaKey||ev.ctrlKey;
  if(mod&&ev.key.toLowerCase()==="z"){ev.preventDefault();if(ev.shiftKey)ticketEditorRedo();else ticketEditorUndo();return;}
@@ -921,6 +922,7 @@ function ticketEditorPointerDown(ev){
  ticketEditorSelectedId=id;
  if(e.locked){renderTicketInspector();renderTicketLayers();return;}
  const rect=stage.getBoundingClientRect();
+ stage.focus({preventScroll:true});
  ticketEditorDrag={id,startX:ev.clientX,startY:ev.clientY,rectWidth:rect.width,rectHeight:rect.height,
   x:e.x,y:e.y,w:e.w,h:e.h,resize:Boolean(ev.target.closest(".ticket-design-resize"))};
  stage.setPointerCapture?.(ev.pointerId);
