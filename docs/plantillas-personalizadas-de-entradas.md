@@ -24,7 +24,7 @@ El lienzo permite:
 
 Los datos automáticos disponibles son nombre del participante, organización, nombre y descripción del evento, fecha, horario, lugar, fila, asiento, texto de acceso y sitio web. El QR se genera individualmente para cada inscripción.
 
-Límites actuales: 32 elementos por plantilla, hasta 8 logotipos y 300 KB por imagen de logotipo propia; la imagen de fondo admite hasta 700 KB. Se recomiendan imágenes optimizadas en PNG o WebP.
+Límites actuales: 64 elementos por plantilla, hasta 8 logotipos y 300 KB por imagen de logotipo propia, 500 KB por imagen decorativa; la imagen de fondo admite hasta 700 KB. Se recomiendan imágenes optimizadas en PNG o WebP.
 
 ## Guardado y permisos
 
