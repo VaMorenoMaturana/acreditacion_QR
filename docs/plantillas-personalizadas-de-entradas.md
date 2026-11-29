@@ -17,14 +17,17 @@ El lienzo permite:
 - Usar fondo de color sólido, degradado o imagen PNG/JPG/WebP.
 - Aplicar patrones de cuadrícula, puntos o líneas diagonales.
 - Configurar esquinas rectas, redondeadas o con recorte y definir el borde.
-- Añadir texto libre, datos automáticos, logotipos, QR, rectángulos, círculos y líneas.
+- Añadir texto libre, datos automáticos, logotipos, QR, imágenes y figuras (rectángulos, círculos, triángulos, estrellas, cápsulas y líneas).
 - Arrastrar elementos para moverlos y usar el control inferior derecho para cambiar su tamaño.
-- Ajustar posición, dimensiones, tipografía, tamaño, peso, color y alineación.
-- Incorporar varios logotipos institucionales, de proyecto, de aliados o imágenes propias.
+- Ajustar posición, dimensiones, rotación, opacidad, tipografía, tamaño, peso, color, alineación, espaciado, interlineado, cursiva, mayúsculas y sombra.
+- Biblioteca de diseño con lienzo vacío y composición inicial inspirada en la entrada de Confluye.
+- Panel de capas para seleccionar, ocultar, mostrar, bloquear y cambiar el orden de los elementos.
+- Historial de deshacer/rehacer, zoom, guías de ajuste, centrado horizontal/vertical y movimiento preciso mediante teclado.
+- Incorporar varios logotipos institucionales, de proyecto, de aliados o imágenes propias; también puede reemplazar imágenes cargadas.
 
 Los datos automáticos disponibles son nombre del participante, organización, nombre y descripción del evento, fecha, horario, lugar, fila, asiento, texto de acceso y sitio web. El QR se genera individualmente para cada inscripción.
 
-Límites actuales: 64 elementos por plantilla, hasta 8 logotipos y 300 KB por imagen de logotipo propia, 500 KB por imagen decorativa; la imagen de fondo admite hasta 700 KB. Se recomiendan imágenes optimizadas en PNG o WebP.
+Límites actuales: 64 elementos por plantilla, hasta 8 logotipos, 300 KB por imagen de logotipo propia, 500 KB por imagen decorativa y 700 KB por imagen de fondo. El diseño completo no puede superar 5,5 MB. Se recomiendan imágenes optimizadas en PNG o WebP.
 
 ## Guardado y permisos
 
