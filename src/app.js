@@ -937,7 +937,7 @@ function ticketEditorPointerMove(ev){
  const dx=(ev.clientX-drag.startX)/Math.max(1,drag.rectWidth*ticketEditorZoom)*100;
  const dy=(ev.clientY-drag.startY)/Math.max(1,drag.rectHeight*ticketEditorZoom)*100;
  const snap=$("ticketSnapGrid")?.checked===true;
- const step=snap?2.5:0.1;
+ const step=snap?5:0.1;
  const snapTo=value=>Math.round(value/step)*step;
  if(drag.resize){
   e.w=Math.min(100-drag.x,Math.max(1,drag.w+dx));
