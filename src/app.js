@@ -695,7 +695,7 @@ function openTicketEditor(){
   $("ticketEditorName").value="";
  }
  ticketEditorSelectedId="";
- ticketEditorZoom=1;ticketEditorResetHistory();
+ ticketEditorZoom=1;ticketEditorResetHistory();$("ticketZoomLabel").textContent="100%";
  $("ticketEditorNewBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
  $("ticketEditorCopyBtn").classList.toggle("hidden",!ticketEditorIsAdmin()||!ticketEditorTemplateId);
  $("ticketEditorSaveBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
@@ -823,6 +823,10 @@ function renderTicketInspector(){
   $("ticketPropQrBorder").value=e.borderColor||"#ffffff";
   $("ticketPropQrBorderWidth").value=e.borderWidth??1;$("ticketPropQrRadius").value=e.radius??3;
  }
+ const lockControls=Boolean(e.locked)||!ticketEditorIsAdmin();
+ $("ticketInspectorFields").querySelectorAll("input,select,textarea,button").forEach(control=>{control.disabled=lockControls;});
+ if(isField)$("ticketPropText").disabled=true;
+ $("ticketDuplicateElementBtn").disabled=lockControls;$("ticketDeleteElementBtn").disabled=lockControls;
 }
 function updateTicketEditorGlobal(){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
@@ -898,7 +902,7 @@ function addTicketEditorElement(explicitValue){
 }
 function duplicateTicketEditorElement(){
  const source=selectedTicketEditorElement();if(!source||!ticketEditorIsAdmin())return;
- if(ticketEditorDesign.elements.length>=32){say("ticketEditorMessage","La plantilla admite un máximo de 32 elementos.",true);return;}
+ if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
  if(source.type==="logo"&&ticketEditorDesign.elements.filter(item=>item.type==="logo").length>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return;}
  const copy={...cloneTicketDesign(source),id:crypto.randomUUID(),x:Math.min(100-source.w,source.x+3),y:Math.min(100-source.h,source.y+3),z:Math.max(...ticketEditorDesign.elements.map(item=>Number(item.z)||0))+1};
  ticketEditorDesign.elements.push(copy);ticketEditorSelectedId=copy.id;
@@ -930,8 +934,8 @@ function ticketEditorPointerDown(ev){
 function ticketEditorPointerMove(ev){
  if(!ticketEditorDrag||!ticketEditorIsAdmin())return;
  const drag=ticketEditorDrag,e=ticketEditorDesign.elements.find(item=>item.id===drag.id);if(!e)return;
- const dx=(ev.clientX-drag.startX)/Math.max(1,drag.rectWidth)*100;
- const dy=(ev.clientY-drag.startY)/Math.max(1,drag.rectHeight)*100;
+ const dx=(ev.clientX-drag.startX)/Math.max(1,drag.rectWidth*ticketEditorZoom)*100;
+ const dy=(ev.clientY-drag.startY)/Math.max(1,drag.rectHeight*ticketEditorZoom)*100;
  const snap=$("ticketSnapGrid")?.checked===true;
  const step=snap?2.5:0.1;
  const snapTo=value=>Math.round(value/step)*step;
@@ -957,6 +961,8 @@ async function saveTicketEditorTemplate(){
  const name=$("ticketEditorName").value.trim();
  if(name.length<2||name.length>80){say("ticketEditorMessage","El nombre de la plantilla debe tener entre 2 y 80 caracteres.",true);return;}
  const design=normalizeTicketDesign(ticketEditorDesign);
+ const designBytes=new TextEncoder().encode(JSON.stringify(design)).length;
+ if(designBytes>5_500_000){say("ticketEditorMessage","El diseño supera 5,5 MB. Reduzca el tamaño de las imágenes o elimine recursos no utilizados antes de guardar.",true);return;}
  const button=$("ticketEditorSaveBtn");button.disabled=true;button.textContent="Guardando…";
  try{
   let result;
@@ -998,7 +1004,7 @@ async function deleteTicketEditorTemplate(){
  ticketSettings.template="classic";ticketSettings.customTemplateId=null;ticketSettings.customDesign=null;ticketSettings.customTemplateName="";
  saveTicketSettings();refreshTicketTemplateOptions();renderTicketPreview();
  $("ticketEditorName").value="";$("ticketEditorDeleteBtn").classList.add("hidden");
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  say("ticketEditorMessage","Plantilla eliminada.");
 }
 function handleTicketBackgroundUpload(ev){
