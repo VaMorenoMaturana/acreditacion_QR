@@ -568,7 +568,7 @@ function ticketEditorZoomFit(){
 }
 function ticketEditorAddFromLibrary(value){
  if(value==="text-title"||value==="text-subtitle"||value==="text-eyebrow"){
-  const id=addTicketEditorElement("text");
+  const id=addTicketEditorElement("text",false);
   const item=ticketEditorDesign.elements.find(element=>element.id===id);
   if(item){
    if(value==="text-title"){item.text="Título principal";item.fontSize=48;item.fontWeight="800";item.w=65;item.h=17;}
@@ -880,7 +880,7 @@ function updateTicketEditorElement(){
  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
-function addTicketEditorElement(explicitValue){
+function addTicketEditorElement(explicitValue,recordHistory=true){
  if(!ticketEditorIsAdmin()||!ticketEditorDesign)return null;
  if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return null;}
  const value=(explicitValue||$("ticketAddElement").value).split(":");
@@ -896,7 +896,7 @@ function addTicketEditorElement(explicitValue){
  else if(kind==="qr")item={...base,type:"qr",w:18,h:28,backgroundColor:"#ffffff",borderColor:"#ffffff",borderWidth:1,radius:2};
  else item={...base,type:"shape",shape:subtype||"rect",w:20,h:12,fill:"#83b6d0",stroke:"#ffffff",strokeWidth:0,radius:2};
  ticketEditorDesign.elements.push(item);ticketEditorSelectedId=item.id;
- renderTicketEditorStage();renderTicketInspector();renderTicketLayers();ticketEditorCommitHistory();
+ renderTicketEditorStage();renderTicketInspector();renderTicketLayers();if(recordHistory)ticketEditorCommitHistory();
  say("ticketEditorMessage","Elemento añadido al lienzo. Puede moverlo y ajustar su tamaño.");
  return item.id;
 }
@@ -1042,7 +1042,7 @@ function handleTicketElementImageUpload(ev){
  const file=ev.target.files?.[0];if(!file||!ticketEditorIsAdmin())return;
  readTicketImage(file,500*1024,src=>{
   if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
-  const id=addTicketEditorElement("image"),item=ticketEditorDesign.elements.find(element=>element.id===id);
+  const id=addTicketEditorElement("image",false),item=ticketEditorDesign.elements.find(element=>element.id===id);
   if(!item)return;
   item.src=src;item.w=30;item.h=28;item.fit="contain";
   ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
