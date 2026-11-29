@@ -777,6 +777,7 @@ function renderTicketInspector(){
  const e=element;
  setTicketInspectorValue("ticketPropX",e.x);setTicketInspectorValue("ticketPropY",e.y);
  setTicketInspectorValue("ticketPropW",e.w);setTicketInspectorValue("ticketPropH",e.h);
+ setTicketInspectorValue("ticketPropRotation",e.rotation||0);setTicketInspectorValue("ticketPropOpacity",Math.round((e.opacity??1)*100));
  const isText=e.type==="text",isField=e.type==="field";
  $("ticketTextProps").classList.toggle("hidden",!isText&&!isField);
  $("ticketPropTextLabel").classList.toggle("hidden",!isText);
@@ -784,6 +785,9 @@ function renderTicketInspector(){
  $("ticketPropFontSize").value=e.fontSize||24;$("ticketPropFontFamily").value=e.fontFamily||"Arial";
  $("ticketPropFontWeight").value=e.fontWeight||"400";$("ticketPropColor").value=e.color||"#ffffff";
  $("ticketPropAlign").value=e.align||"left";$("ticketPropVAlign").value=e.valign||"middle";
+ $("ticketPropLetterSpacing").value=e.letterSpacing||0;$("ticketPropLineHeight").value=e.lineHeight||1.12;
+ $("ticketPropItalic").checked=Boolean(e.italic);$("ticketPropUppercase").checked=Boolean(e.uppercase);
+ $("ticketPropShadow").checked=Boolean(e.shadow);$("ticketPropShadowColor").value=e.shadowColor||"#000000";
  if(isField){
   const label=ticketFieldLabels[e.field]||"Dato automático";
   $("ticketInspectorEmpty").classList.add("hidden");
@@ -792,14 +796,22 @@ function renderTicketInspector(){
  }else{
   $("ticketPropText").disabled=!ticketEditorIsAdmin();$("ticketPropTextLabel").firstChild.textContent="Texto libre";
  }
- const isLogo=e.type==="logo",isShape=e.type==="shape",isQr=e.type==="qr";
+ const isLogo=e.type==="logo",isImage=e.type==="image",isShape=e.type==="shape",isQr=e.type==="qr";
  $("ticketLogoProps").classList.toggle("hidden",!isLogo);
+ $("ticketImageProps").classList.toggle("hidden",!isImage);
  $("ticketShapeProps").classList.toggle("hidden",!isShape);
  $("ticketQrProps").classList.toggle("hidden",!isQr);
+ $("ticketDuplicateElementBtn").disabled=!ticketEditorIsAdmin();
+ $("ticketDeleteElementBtn").disabled=!ticketEditorIsAdmin();
  if(isLogo){
   $("ticketPropLogoSource").value=e.source||"institution";
   $("ticketPropLogoFit").value=e.fit||"contain";
   $("ticketCustomLogoUploadLabel").classList.toggle("hidden",e.source!=="custom");
+ }
+ if(isImage){
+  $("ticketPropImageFit").value=e.fit||"contain";$("ticketPropImagePosition").value=e.objectPosition||"center";
+  $("ticketPropImageBorder").value=e.borderColor||"#ffffff";
+  $("ticketPropImageBorderWidth").value=e.borderWidth||0;$("ticketPropImageRadius").value=e.radius||0;
  }
  if(isShape){
   $("ticketPropShape").value=e.shape||"rect";$("ticketPropFill").value=e.fill||"#83b6d0";
