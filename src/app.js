@@ -1008,7 +1008,7 @@ function handleTicketBackgroundUpload(ev){
  const reader=new FileReader();
  reader.onload=()=>{
   ticketEditorDesign.backgroundImage=String(reader.result||"");
-  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
+  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);ticketEditorCommitHistory();
   renderTicketEditorControls();renderTicketEditorStage();
   say("ticketEditorMessage","Imagen de fondo incorporada. Puede combinarla con patrones y elementos gráficos.");
  };
@@ -1017,9 +1017,39 @@ function handleTicketBackgroundUpload(ev){
 }
 function removeTicketBackgroundImage(){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
- ticketEditorDesign.backgroundImage="";
+ ticketEditorDesign.backgroundImage="";ticketEditorCommitHistory();
  renderTicketEditorControls();renderTicketEditorStage();
  say("ticketEditorMessage","Imagen de fondo eliminada. Se mostrará el color o degradado configurado.");
+}
+function readTicketImage(file,maxBytes,onLoad,ev){
+ if(!file)return;
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type)){say("ticketEditorMessage","Use una imagen PNG, JPG o WebP.",true);if(ev)ev.target.value="";return;}
+ if(file.size>maxBytes){say("ticketEditorMessage","La imagen supera el límite permitido. Optimice el archivo antes de cargarlo.",true);if(ev)ev.target.value="";return;}
+ const reader=new FileReader();
+ reader.onload=()=>onLoad(String(reader.result||""));
+ reader.onerror=()=>say("ticketEditorMessage","No se pudo leer la imagen seleccionada.",true);
+ reader.readAsDataURL(file);if(ev)ev.target.value="";
+}
+function handleTicketElementImageUpload(ev){
+ const file=ev.target.files?.[0];if(!file||!ticketEditorIsAdmin())return;
+ readTicketImage(file,500*1024,src=>{
+  if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
+  const id=addTicketEditorElement("image"),item=ticketEditorDesign.elements.find(element=>element.id===id);
+  if(!item)return;
+  item.src=src;item.w=30;item.h=28;item.fit="contain";
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  say("ticketEditorMessage","Imagen añadida. Puede moverla, recortarla y ajustar su tamaño.");
+ },ev);
+}
+function handleTicketReplaceImageUpload(ev){
+ const file=ev.target.files?.[0],item=selectedTicketEditorElement();
+ if(!file||!item||!["image","logo"].includes(item.type))return;
+ readTicketImage(file,500*1024,src=>{
+  if(item.type==="image"){item.src=src;}
+  else{item.source="custom";item.src=src;}
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  say("ticketEditorMessage","Imagen reemplazada correctamente.");
+ },ev);
 }
 function handleTicketEditorLogoUpload(ev){
  const file=ev.target.files?.[0],element=selectedTicketEditorElement();if(!file||!element||element.type!=="logo")return;
@@ -1027,8 +1057,8 @@ function handleTicketEditorLogoUpload(ev){
  if(file.size>300*1024){say("ticketEditorMessage","El logo debe pesar como máximo 300 KB. Optimice la imagen antes de cargarla.",true);ev.target.value="";return;}
  const reader=new FileReader();
  reader.onload=()=>{
-  element.source="custom";element.src=String(reader.result||"");ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
-  $("ticketPropLogoSource").value="custom";renderTicketEditorStage();renderTicketInspector();
+  element.source="custom";element.src=String(reader.result||"");ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);ticketEditorCommitHistory();
+  $("ticketPropLogoSource").value="custom";renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
   say("ticketEditorMessage","Logo incorporado a la plantilla. Se guardará junto con el diseño.");
  };
  reader.onerror=()=>say("ticketEditorMessage","No se pudo leer la imagen seleccionada.",true);
@@ -1044,9 +1074,31 @@ function bindTicketEditorEvents(){
  $("ticketAddElementBtn").addEventListener("click",addTicketEditorElement);
  $("ticketDuplicateElementBtn").addEventListener("click",duplicateTicketEditorElement);
  $("ticketDeleteElementBtn").addEventListener("click",deleteTicketEditorElement);
+ $("ticketUndoBtn").addEventListener("click",ticketEditorUndo);
+ $("ticketRedoBtn").addEventListener("click",ticketEditorRedo);
+ $("ticketDuplicateTopBtn").addEventListener("click",duplicateTicketEditorElement);
+ $("ticketBringForwardBtn").addEventListener("click",()=>ticketEditorReorderLayers("front"));
+ $("ticketSendBackwardBtn").addEventListener("click",()=>ticketEditorReorderLayers("back"));
+ $("ticketAlignCenterBtn").addEventListener("click",()=>ticketEditorAlign("center"));
+ $("ticketAlignMiddleBtn").addEventListener("click",()=>ticketEditorAlign("middle"));
+ $("ticketZoomOutBtn").addEventListener("click",()=>ticketEditorZoomChange(-.1));
+ $("ticketZoomInBtn").addEventListener("click",()=>ticketEditorZoomChange(.1));
+ $("ticketZoomFitBtn").addEventListener("click",ticketEditorZoomFit);
+ $("ticketLayerList").addEventListener("click",handleTicketLayerClick);
+ $("ticketElementImageUpload").addEventListener("change",handleTicketElementImageUpload);
+ $("ticketReplaceImageBtn").addEventListener("click",()=>$("ticketReplaceImageUpload").click());
+ $("ticketReplaceImageUpload").addEventListener("change",handleTicketReplaceImageUpload);
  $("ticketCustomLogoUpload").addEventListener("change",handleTicketEditorLogoUpload);
  $("ticketBackgroundImageUpload").addEventListener("change",handleTicketBackgroundUpload);
  $("ticketBackgroundImageRemoveBtn").addEventListener("click",removeTicketBackgroundImage);
+ $("ticketSnapGrid").addEventListener("change",renderTicketEditorStage);
+ $("ticketEditorPanel").addEventListener("click",ev=>{
+  const preset=ev.target.closest("[data-ticket-preset]");
+  if(preset){applyTicketEditorPreset(preset.dataset.ticketPreset);return;}
+  const add=ev.target.closest("[data-ticket-quick-add]");
+  if(add)ticketEditorAddFromLibrary(add.dataset.ticketQuickAdd);
+ });
+ document.addEventListener("keydown",ticketEditorKeydown);
  const globalLiveIds=["ticketBackgroundType","ticketPattern","ticketCanvasColor1","ticketCanvasColor2","ticketCornerStyle","ticketBorderColor"];
  globalLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorGlobal);$(id).addEventListener("change",updateTicketEditorGlobal);});
  const globalNumberIds=["ticketCanvasWidth","ticketCanvasHeight","ticketGradientAngle","ticketCornerRadius","ticketBorderWidth"];
