@@ -56,7 +56,7 @@ export function normalizeTicketDesign(value) {
   const base = createDefaultTicketDesign();
   const widthMm = clamp(source.widthMm, 80, 350, base.widthMm);
   const heightMm = clamp(source.heightMm, 60, 350, base.heightMm);
-  const elements = Array.isArray(source.elements) ? source.elements.slice(0, 32) : base.elements;
+  const elements = Array.isArray(source.elements) ? source.elements.slice(0, 64) : base.elements;
   return {
     version: 1,
     widthMm,
@@ -205,6 +205,7 @@ export function renderTicketDesign(value, data = {}, options = {}) {
     node.className = "ticket-design-item" + (editor && selectedId === element.id ? " selected" : "");
     node.dataset.designId = element.id;
     node.dataset.designType = element.type;
+    node.dataset.locked = element.locked ? "true" : "false";
     node.style.position = "absolute";
     node.style.left = element.x + "%";
     node.style.top = element.y + "%";
@@ -216,6 +217,7 @@ export function renderTicketDesign(value, data = {}, options = {}) {
     node.style.transform = element.rotation ? "rotate(" + element.rotation + "deg)" : "none";
     node.style.transformOrigin = "center center";
     node.style.overflow = "hidden";
+    if (element.shadow) node.style.boxShadow = "0 3px 12px " + element.shadowColor + "55";
     if (element.type === "field" || element.type === "text") {
       const text = document.createElement("div");
       text.textContent = element.type === "field" ? fields[element.field] : element.text;
@@ -242,7 +244,7 @@ export function renderTicketDesign(value, data = {}, options = {}) {
       img.alt = "Imagen decorativa";
       img.style.width = "100%";
       img.style.height = "100%";
-      img.style.display = "block";
+      img.style.display = element.src ? "block" : "none";
       img.style.objectFit = element.fit || "contain";
       img.style.objectPosition = element.objectPosition || "center";
       img.style.background = element.backgroundColor || "transparent";
