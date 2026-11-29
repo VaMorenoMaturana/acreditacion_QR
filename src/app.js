@@ -18,6 +18,7 @@ const TICKET_DEFAULT_COLORS = {
 };
 let ticketSettings={template:"classic",customTemplateId:null,customDesign:null,customTemplateName:"",colors:{classic:{...TICKET_DEFAULT_COLORS.classic},vertical:{...TICKET_DEFAULT_COLORS.vertical}}};
 let ticketTemplates=[],ticketEditorDesign=null,ticketEditorTemplateId="",ticketEditorSelectedId="",ticketEditorDrag=null;
+let ticketEditorHistory=[],ticketEditorHistoryIndex=-1,ticketEditorZoom=1,ticketEditorHistoryLimit=20;
 let mailSettingsMeta=null,mailConnected=false,mailLogsByRegistration=new Map(),mailSending=false,mailLogsReady=false,mailLogsActivityId="";
 const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say = (id, message, bad=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=bad?"#9b2828":"";} };
@@ -466,6 +467,186 @@ function cloneTicketDesign(value){return JSON.parse(JSON.stringify(value));}
 function selectedTicketEditorElement(){
  return ticketEditorDesign?.elements?.find(item=>item.id===ticketEditorSelectedId)||null;
 }
+function ticketEditorCommitHistory(){
+ if(!ticketEditorDesign)return;
+ const snapshot=JSON.stringify(ticketEditorDesign);
+ if(ticketEditorHistoryIndex>=0&&ticketEditorHistory[ticketEditorHistoryIndex]===snapshot){updateTicketEditorHistoryButtons();return;}
+ ticketEditorHistory=ticketEditorHistory.slice(0,ticketEditorHistoryIndex+1);
+ ticketEditorHistory.push(snapshot);
+ if(ticketEditorHistory.length>ticketEditorHistoryLimit)ticketEditorHistory.shift();
+ ticketEditorHistoryIndex=ticketEditorHistory.length-1;
+ updateTicketEditorHistoryButtons();
+}
+function ticketEditorResetHistory(){
+ ticketEditorHistory=[JSON.stringify(ticketEditorDesign)];
+ ticketEditorHistoryIndex=0;updateTicketEditorHistoryButtons();
+}
+function updateTicketEditorHistoryButtons(){
+ const undo=$("ticketUndoBtn"),redo=$("ticketRedoBtn");
+ if(!undo||!redo)return;
+ undo.disabled=ticketEditorHistoryIndex<=0;
+ redo.disabled=ticketEditorHistoryIndex<0||ticketEditorHistoryIndex>=ticketEditorHistory.length-1;
+}
+function ticketEditorUndo(){
+ if(ticketEditorHistoryIndex<=0)return;
+ ticketEditorHistoryIndex--;
+ ticketEditorDesign=normalizeTicketDesign(JSON.parse(ticketEditorHistory[ticketEditorHistoryIndex]));
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();updateTicketEditorHistoryButtons();
+ say("ticketEditorMessage","Cambio deshecho.");
+}
+function ticketEditorRedo(){
+ if(ticketEditorHistoryIndex>=ticketEditorHistory.length-1)return;
+ ticketEditorHistoryIndex++;
+ ticketEditorDesign=normalizeTicketDesign(JSON.parse(ticketEditorHistory[ticketEditorHistoryIndex]));
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();updateTicketEditorHistoryButtons();
+ say("ticketEditorMessage","Cambio recuperado.");
+}
+function ticketElementLabel(element){
+ if(element.type==="field")return ticketFieldLabels[element.field]||"Dato automático";
+ if(element.type==="text")return String(element.text||"Texto").slice(0,26);
+ if(element.type==="logo")return "Logotipo · "+({institution:"Institucional",project:"Proyecto",partner:"Aliado",custom:"Personalizado"}[element.source]||"Imagen");
+ if(element.type==="image")return "Imagen";
+ if(element.type==="qr")return "Código QR";
+ if(element.type==="shape")return ({rect:"Rectángulo",circle:"Círculo",line:"Línea",triangle:"Triángulo",star:"Estrella",pill:"Cápsula"}[element.shape]||"Forma");
+ return "Elemento";
+}
+function renderTicketLayers(){
+ const host=$("ticketLayerList");if(!host||!ticketEditorDesign)return;
+ const layers=[...ticketEditorDesign.elements].sort((a,b)=>(Number(b.z)||0)-(Number(a.z)||0));
+ $("ticketLayerCount").textContent=layers.length;
+ if(!layers.length){host.innerHTML='<p class="muted">Añada elementos desde la biblioteca.</p>';return;}
+ host.innerHTML=layers.map(item=>{
+  const active=item.id===ticketEditorSelectedId;
+  const icon={field:"T",text:"T",logo:"▧",image:"▧",qr:"▦",shape:"◇"}[item.type]||"•";
+  return '<div class="ticket-layer-row '+(active?"active":"")+' '+(item.hidden?"is-hidden":"")+'" data-ticket-layer="'+escapeHtml(item.id)+'">'+
+   '<button type="button" class="ticket-layer-name" data-ticket-layer-select="'+escapeHtml(item.id)+'" title="'+escapeHtml(ticketElementLabel(item))+'">'+
+   '<span class="ticket-layer-icon">'+icon+'</span><span>'+escapeHtml(ticketElementLabel(item))+'</span></button>'+
+   '<button type="button" class="ticket-layer-toggle" data-ticket-layer-action="visibility" data-ticket-layer-id="'+escapeHtml(item.id)+'" title="'+(item.hidden?"Mostrar":"Ocultar")+'">'+(item.hidden?"◌":"◉")+'</button>'+
+   '<button type="button" class="ticket-layer-toggle" data-ticket-layer-action="lock" data-ticket-layer-id="'+escapeHtml(item.id)+'" title="'+(item.locked?"Desbloquear":"Bloquear")+'">'+(item.locked?"▣":"◇")+'</button></div>';
+ }).join("");
+}
+function ticketEditorSelectLayer(id){
+ const item=ticketEditorDesign?.elements.find(element=>element.id===id);if(!item)return;
+ ticketEditorSelectedId=id;renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+}
+function handleTicketLayerClick(ev){
+ const action=ev.target.closest("[data-ticket-layer-action]");
+ if(action){
+  const id=action.dataset.ticketLayerId,item=ticketEditorDesign?.elements.find(element=>element.id===id);
+  if(!item||!ticketEditorIsAdmin())return;
+  if(action.dataset.ticketLayerAction==="visibility")item.hidden=!item.hidden;
+  if(action.dataset.ticketLayerAction==="lock")item.locked=!item.locked;
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketLayers();renderTicketInspector();return;
+ }
+ const select=ev.target.closest("[data-ticket-layer-select]");
+ if(select)ticketEditorSelectLayer(select.dataset.ticketLayerSelect);
+}
+function ticketEditorReorderLayers(direction){
+ const selected=selectedTicketEditorElement();if(!selected||!ticketEditorIsAdmin())return;
+ const sorted=[...ticketEditorDesign.elements].sort((a,b)=>(Number(a.z)||0)-(Number(b.z)||0));
+ const index=sorted.findIndex(item=>item.id===selected.id),next=index+(direction==="front"?1:-1);
+ if(next<0||next>=sorted.length)return;
+ [sorted[index],sorted[next]]=[sorted[next],sorted[index]];
+ sorted.forEach((item,i)=>item.z=i+1);ticketEditorDesign.elements=sorted;
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketLayers();
+}
+function ticketEditorAlign(axis){
+ const item=selectedTicketEditorElement();if(!item||!ticketEditorIsAdmin())return;
+ if(axis==="center")item.x=(100-item.w)/2;
+ if(axis==="middle")item.y=(100-item.h)/2;
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();
+}
+function ticketEditorSetZoom(value){
+ ticketEditorZoom=Math.max(.35,Math.min(1.5,value));
+ $("ticketZoomLabel").textContent=Math.round(ticketEditorZoom*100)+"%";
+ scaleTicketEditorStage();
+}
+function ticketEditorZoomFit(){
+ ticketEditorSetZoom(1);
+ const wrap=$("ticketEditorStage").parentElement;
+ wrap.scrollTop=0;wrap.scrollLeft=0;
+}
+function ticketEditorAddFromLibrary(value){
+ if(value==="text-title"||value==="text-subtitle"||value==="text-eyebrow"){
+  const id=addTicketEditorElement("text",false);
+  const item=ticketEditorDesign.elements.find(element=>element.id===id);
+  if(item){
+   if(value==="text-title"){item.text="Título principal";item.fontSize=48;item.fontWeight="800";item.w=65;item.h=17;}
+   if(value==="text-subtitle"){item.text="Subtítulo o mensaje";item.fontSize=27;item.fontWeight="400";item.w=70;item.h=12;}
+   if(value==="text-eyebrow"){item.text="TEXTO DE CONTEXTO";item.fontSize=15;item.fontWeight="700";item.letterSpacing=3;item.w=65;item.h=7;}
+   ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  }
+  return;
+ }
+ addTicketEditorElement(value);
+}
+function createBlankTicketDesign(){
+ const design=createDefaultTicketDesign();
+ design.elements=[];design.backgroundType="solid";design.backgroundColor="#ffffff";
+ design.backgroundColor2="#ffffff";design.backgroundImage="";design.pattern="none";
+ design.cornerStyle="square";design.borderWidthMm=0;
+ return design;
+}
+function createConfluenceTicketDesign(){
+ const d=createBlankTicketDesign();
+ d.widthMm=200;d.heightMm=110;d.backgroundType="gradient";
+ d.backgroundColor="#07528c";d.backgroundColor2="#e9a04c";d.gradientAngle=180;
+ d.cornerStyle="rounded";d.cornerRadiusMm=4;d.borderWidthMm=.5;d.borderColor="#ffffff";
+ const add=(type,props)=>d.elements.push({id:crypto.randomUUID(),type,z:d.elements.length+1,...props});
+ add("shape",{shape:"triangle",x:0,y:0,w:28,h:18,fill:"#8ed1f0",stroke:"#8ed1f0",opacity:.24,rotation:180});
+ add("shape",{shape:"triangle",x:10,y:0,w:18,h:14,fill:"#ffffff",stroke:"#ffffff",opacity:.16,rotation:0});
+ add("shape",{shape:"circle",x:84,y:66,w:25,h:40,fill:"#ffd15b",stroke:"#ffd15b",opacity:.42});
+ add("shape",{shape:"circle",x:0,y:76,w:20,h:27,fill:"#ffe58a",stroke:"#ffe58a",opacity:.35});
+ add("shape",{shape:"line",x:8,y:67,w:84,h:1,stroke:"#ffffff",strokeWidth:.25,opacity:.8});
+ add("text",{text:"ENCUENTRO DE JUVENTUDES · VALPARAÍSO 2026",x:7,y:8,w:64,h:5,fontSize:13,fontWeight:"700",letterSpacing:2,color:"#ffffff",align:"left",valign:"middle"});
+ add("field",{field:"eventName",x:7,y:15,w:59,h:12,fontSize:45,fontWeight:"800",color:"#ffffff",align:"left",valign:"middle"});
+ add("text",{text:"El puerto que une juventudes",x:7,y:28,w:58,h:7,fontSize:22,fontWeight:"400",color:"#ffffff",align:"left"});
+ add("logo",{source:"institution",x:7,y:38,w:18,h:8,fit:"contain"});
+ add("logo",{source:"project",x:27,y:38,w:18,h:8,fit:"contain"});
+ add("qr",{x:77,y:12,w:16,h:24,backgroundColor:"#ffffff",borderColor:"#ffffff",borderWidth:1,radius:2});
+ add("shape",{shape:"pill",x:75,y:38,w:20,h:5,fill:"#ffe66d",stroke:"#ffe66d",opacity:1,radius:20});
+ add("field",{field:"accessLabel",x:76,y:38.5,w:18,h:4,fontSize:11,fontWeight:"800",color:"#113b62",align:"center"});
+ add("text",{text:"ENTRADA PERSONAL",x:8,y:50,w:35,h:5,fontSize:12,fontWeight:"700",letterSpacing:3,color:"#ffffff"});
+ add("field",{field:"attendeeName",x:8,y:56,w:42,h:11,fontSize:31,fontWeight:"800",color:"#ffffff"});
+ add("field",{field:"organization",x:8,y:66,w:42,h:7,fontSize:18,fontWeight:"400",color:"#ffffff"});
+ add("shape",{shape:"line",x:53,y:52,w:1,h:17,stroke:"#ffffff",strokeWidth:.25});
+ add("text",{text:"Nos unimos por\nlas juventudes",x:57,y:54,w:36,h:14,fontSize:23,fontWeight:"800",italic:true,color:"#ffffff",align:"center"});
+ add("shape",{shape:"line",x:7,y:77,w:86,h:1,stroke:"#ffffff",strokeWidth:.25,opacity:.8});
+ add("field",{field:"date",x:9,y:83,w:25,h:9,fontSize:14,fontWeight:"700",color:"#ffffff"});
+ add("field",{field:"time",x:39,y:83,w:20,h:9,fontSize:14,fontWeight:"700",color:"#ffffff"});
+ add("field",{field:"place",x:67,y:83,w:27,h:10,fontSize:13,fontWeight:"700",color:"#ffffff"});
+ return d;
+}
+function applyTicketEditorPreset(preset){
+ if(!ticketEditorIsAdmin())return;
+ ticketEditorDesign=preset==="confluence"?createConfluenceTicketDesign():createBlankTicketDesign();
+ ticketEditorTemplateId="";ticketEditorSelectedId="";
+ $("ticketEditorName").value=preset==="confluence"?"Encuentro juvenil · Editorial":"";
+ $("ticketEditorCopyBtn").classList.add("hidden");$("ticketEditorDeleteBtn").classList.add("hidden");
+ ticketEditorResetHistory();renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+ say("ticketEditorMessage",preset==="confluence"?"Composición base creada. Reemplace los logotipos y ajuste los datos, colores y posiciones.":"Lienzo vacío listo. Añada textos, datos automáticos, formas, imágenes y QR.");
+}
+function ticketEditorZoomChange(delta){ticketEditorSetZoom(ticketEditorZoom+delta);}
+function ticketEditorKeydown(ev){
+ const panel=$("ticketEditorPanel");
+ if(panel.classList.contains("hidden")||!panel.contains(ev.target)||!ticketEditorIsAdmin())return;
+ const target=ev.target,typing=target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable);
+ const mod=ev.metaKey||ev.ctrlKey;
+ if(mod&&ev.key.toLowerCase()==="z"){ev.preventDefault();if(ev.shiftKey)ticketEditorRedo();else ticketEditorUndo();return;}
+ if(mod&&ev.key.toLowerCase()==="y"){ev.preventDefault();ticketEditorRedo();return;}
+ if(typing)return;
+ if(mod&&ev.key.toLowerCase()==="d"){ev.preventDefault();duplicateTicketEditorElement();return;}
+ if(ev.key==="Delete"||ev.key==="Backspace"){ev.preventDefault();deleteTicketEditorElement();return;}
+ if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(ev.key)){
+  const item=selectedTicketEditorElement();if(!item||item.locked)return;
+  ev.preventDefault();const step=ev.shiftKey?1:.2;
+  if(ev.key==="ArrowLeft")item.x=Math.max(0,item.x-step);
+  if(ev.key==="ArrowRight")item.x=Math.min(100-item.w,item.x+step);
+  if(ev.key==="ArrowUp")item.y=Math.max(0,item.y-step);
+  if(ev.key==="ArrowDown")item.y=Math.min(100-item.h,item.y+step);
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+ }
+}
 function ticketEditorIsAdmin(){return currentProfile?.role==="admin";}
 function refreshTicketTemplateOptions(){
  const select=$("ticketTemplate");if(!select)return;
@@ -509,11 +690,12 @@ function openTicketEditor(){
   ticketEditorTemplateId=ticketSettings.customTemplateId||"";
   $("ticketEditorName").value=ticketSettings.customTemplateName||"";
  }else{
-  ticketEditorDesign=createDefaultTicketDesign();
+  ticketEditorDesign=createBlankTicketDesign();
   ticketEditorTemplateId="";
   $("ticketEditorName").value="";
  }
  ticketEditorSelectedId="";
+ ticketEditorZoom=1;ticketEditorResetHistory();$("ticketZoomLabel").textContent="100%";
  $("ticketEditorNewBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
  $("ticketEditorCopyBtn").classList.toggle("hidden",!ticketEditorIsAdmin()||!ticketEditorTemplateId);
  $("ticketEditorSaveBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
@@ -522,17 +704,17 @@ function openTicketEditor(){
  document.querySelectorAll("#ticketEditorPanel input,#ticketEditorPanel select,#ticketEditorPanel textarea").forEach(control=>{control.disabled=readOnly;});
  document.querySelectorAll("#ticketEditorPanel button").forEach(button=>{button.disabled=readOnly&&button.id!=="ticketEditorCloseBtn";});
  $("ticketEditorStage").classList.toggle("ticket-editor-readonly",readOnly);
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  if(!ticketEditorIsAdmin())say("ticketEditorMessage","Vista de solo lectura. Solo el administrador puede crear, modificar o eliminar las plantillas de la organización.");
  else say("ticketEditorMessage",ticketEditorTemplateId?"Edite los elementos y guarde los cambios de esta plantilla.":"Diseñe una nueva plantilla y guárdela para reutilizarla.");
 }
 function closeTicketEditor(){$("ticketEditorPanel").classList.add("hidden");}
 function newTicketEditorDesign(){
  if(!ticketEditorIsAdmin())return;
- ticketEditorDesign=createDefaultTicketDesign();ticketEditorTemplateId="";ticketEditorSelectedId="";
+ ticketEditorDesign=createBlankTicketDesign();ticketEditorTemplateId="";ticketEditorSelectedId="";
  $("ticketEditorName").value="";
  $("ticketEditorCopyBtn").classList.add("hidden");$("ticketEditorDeleteBtn").classList.add("hidden");
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ ticketEditorResetHistory();renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  say("ticketEditorMessage","Nueva plantilla en blanco lista para editar. Puede añadir, mover, redimensionar y eliminar elementos.");
 }
 function copyTicketEditorTemplate(){
@@ -572,18 +754,19 @@ function ticketEditorPreviewData(){
 }
 function scaleTicketEditorStage(){
  const stage=$("ticketEditorStage"),root=stage?.querySelector(".ticket-custom");if(!stage||!root||!ticketEditorDesign)return;
- const scale=stage.clientWidth/900;
+ const scale=stage.clientWidth/900*ticketEditorZoom;
  root.style.transform="scale("+scale+")";
 }
 function renderTicketEditorStage(){
  const stage=$("ticketEditorStage");if(!stage||!ticketEditorDesign)return;
  stage.innerHTML="";
  stage.style.aspectRatio=ticketEditorDesign.widthMm+"/"+ticketEditorDesign.heightMm;
+ stage.classList.toggle("ticket-editor-grid-on",Boolean($("ticketSnapGrid")?.checked));
  const data=ticketEditorPreviewData();
  const qrSrc=ticketQrDataUrl(selectedRegistration($("ticketRegistration").value)?.qr_token||"ESPACIO-ACREDITA");
  const root=renderTicketDesign(ticketEditorDesign,data,{editor:true,selectedId:ticketEditorSelectedId,qrSrc});
  root.style.position="absolute";root.style.left="0";root.style.top="0";root.style.transformOrigin="top left";
- stage.appendChild(root);scaleTicketEditorStage();
+ stage.appendChild(root);scaleTicketEditorStage();renderTicketLayers();
 }
 function setTicketInspectorValue(id,value){const el=$(id);if(el)el.value=value??"";}
 function renderTicketInspector(){
@@ -594,6 +777,7 @@ function renderTicketInspector(){
  const e=element;
  setTicketInspectorValue("ticketPropX",e.x);setTicketInspectorValue("ticketPropY",e.y);
  setTicketInspectorValue("ticketPropW",e.w);setTicketInspectorValue("ticketPropH",e.h);
+ setTicketInspectorValue("ticketPropRotation",e.rotation||0);setTicketInspectorValue("ticketPropOpacity",Math.round((e.opacity??1)*100));
  const isText=e.type==="text",isField=e.type==="field";
  $("ticketTextProps").classList.toggle("hidden",!isText&&!isField);
  $("ticketPropTextLabel").classList.toggle("hidden",!isText);
@@ -601,6 +785,9 @@ function renderTicketInspector(){
  $("ticketPropFontSize").value=e.fontSize||24;$("ticketPropFontFamily").value=e.fontFamily||"Arial";
  $("ticketPropFontWeight").value=e.fontWeight||"400";$("ticketPropColor").value=e.color||"#ffffff";
  $("ticketPropAlign").value=e.align||"left";$("ticketPropVAlign").value=e.valign||"middle";
+ $("ticketPropLetterSpacing").value=e.letterSpacing||0;$("ticketPropLineHeight").value=e.lineHeight||1.12;
+ $("ticketPropItalic").checked=Boolean(e.italic);$("ticketPropUppercase").checked=Boolean(e.uppercase);
+ $("ticketPropShadow").checked=Boolean(e.shadow);$("ticketPropShadowColor").value=e.shadowColor||"#000000";
  if(isField){
   const label=ticketFieldLabels[e.field]||"Dato automático";
   $("ticketInspectorEmpty").classList.add("hidden");
@@ -609,14 +796,22 @@ function renderTicketInspector(){
  }else{
   $("ticketPropText").disabled=!ticketEditorIsAdmin();$("ticketPropTextLabel").firstChild.textContent="Texto libre";
  }
- const isLogo=e.type==="logo",isShape=e.type==="shape",isQr=e.type==="qr";
+ const isLogo=e.type==="logo",isImage=e.type==="image",isShape=e.type==="shape",isQr=e.type==="qr";
  $("ticketLogoProps").classList.toggle("hidden",!isLogo);
+ $("ticketImageProps").classList.toggle("hidden",!isImage);
  $("ticketShapeProps").classList.toggle("hidden",!isShape);
  $("ticketQrProps").classList.toggle("hidden",!isQr);
+ $("ticketDuplicateElementBtn").disabled=!ticketEditorIsAdmin();
+ $("ticketDeleteElementBtn").disabled=!ticketEditorIsAdmin();
  if(isLogo){
   $("ticketPropLogoSource").value=e.source||"institution";
   $("ticketPropLogoFit").value=e.fit||"contain";
   $("ticketCustomLogoUploadLabel").classList.toggle("hidden",e.source!=="custom");
+ }
+ if(isImage){
+  $("ticketPropImageFit").value=e.fit||"contain";$("ticketPropImagePosition").value=e.objectPosition||"center";
+  $("ticketPropImageBorder").value=e.borderColor||"#ffffff";
+  $("ticketPropImageBorderWidth").value=e.borderWidth||0;$("ticketPropImageRadius").value=e.radius||0;
  }
  if(isShape){
   $("ticketPropShape").value=e.shape||"rect";$("ticketPropFill").value=e.fill||"#83b6d0";
@@ -628,8 +823,12 @@ function renderTicketInspector(){
   $("ticketPropQrBorder").value=e.borderColor||"#ffffff";
   $("ticketPropQrBorderWidth").value=e.borderWidth??1;$("ticketPropQrRadius").value=e.radius??3;
  }
+ const lockControls=Boolean(e.locked)||!ticketEditorIsAdmin();
+ $("ticketInspectorFields").querySelectorAll("input,select,textarea,button").forEach(control=>{control.disabled=lockControls;});
+ if(isField)$("ticketPropText").disabled=true;
+ $("ticketDuplicateElementBtn").disabled=lockControls;$("ticketDeleteElementBtn").disabled=lockControls;
 }
-function updateTicketEditorGlobal(){
+function updateTicketEditorGlobal(recordHistory=true){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
  const d=ticketEditorDesign;
  d.widthMm=Number($("ticketCanvasWidth").value)||d.widthMm;
@@ -643,62 +842,76 @@ function updateTicketEditorGlobal(){
  d.cornerRadiusMm=Number($("ticketCornerRadius").value)||0;
  d.borderWidthMm=Number($("ticketBorderWidth").value)||0;
  d.borderColor=$("ticketBorderColor").value;
- ticketEditorDesign=normalizeTicketDesign(d);
+ ticketEditorDesign=normalizeTicketDesign(d);if(recordHistory)ticketEditorCommitHistory();
  renderTicketEditorControls();renderTicketEditorStage();
 }
 function updateTicketEditorElement(){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
- const e=selectedTicketEditorElement();if(!e)return;
- e.x=Number($("ticketPropX").value);e.y=Number($("ticketPropY").value);
- e.w=Number($("ticketPropW").value);e.h=Number($("ticketPropH").value);
+ const e=selectedTicketEditorElement();if(!e||e.locked)return;
+ const numeric=(id,fallback)=>{const n=Number($(id).value);return Number.isFinite(n)?n:fallback;};
+ e.x=numeric("ticketPropX",e.x);e.y=numeric("ticketPropY",e.y);
+ e.w=numeric("ticketPropW",e.w);e.h=numeric("ticketPropH",e.h);
+ e.rotation=numeric("ticketPropRotation",e.rotation||0);
+ e.opacity=numeric("ticketPropOpacity",Math.round((e.opacity??1)*100))/100;
  if(e.type==="text"||e.type==="field"){
-  e.fontSize=Number($("ticketPropFontSize").value);
+  e.fontSize=numeric("ticketPropFontSize",e.fontSize||24);
   e.fontFamily=$("ticketPropFontFamily").value;e.fontWeight=$("ticketPropFontWeight").value;
   e.color=$("ticketPropColor").value;e.align=$("ticketPropAlign").value;e.valign=$("ticketPropVAlign").value;
+  e.letterSpacing=numeric("ticketPropLetterSpacing",e.letterSpacing||0);
+  e.lineHeight=numeric("ticketPropLineHeight",e.lineHeight||1.12);
+  e.italic=$("ticketPropItalic").checked;e.uppercase=$("ticketPropUppercase").checked;
+  e.shadow=$("ticketPropShadow").checked;e.shadowColor=$("ticketPropShadowColor").value;
   if(e.type==="text")e.text=$("ticketPropText").value;
  }
  if(e.type==="logo"){e.source=$("ticketPropLogoSource").value;e.fit=$("ticketPropLogoFit").value;}
+ if(e.type==="image"){
+  e.fit=$("ticketPropImageFit").value;e.objectPosition=$("ticketPropImagePosition").value;
+  e.borderColor=$("ticketPropImageBorder").value;e.borderWidth=numeric("ticketPropImageBorderWidth",e.borderWidth||0);
+  e.radius=numeric("ticketPropImageRadius",e.radius||0);
+ }
  if(e.type==="shape"){
   e.shape=$("ticketPropShape").value;e.fill=$("ticketPropFill").value;e.stroke=$("ticketPropStroke").value;
-  e.strokeWidth=Number($("ticketPropStrokeWidth").value);e.radius=Number($("ticketPropRadius").value);
+  e.strokeWidth=numeric("ticketPropStrokeWidth",e.strokeWidth||0);e.radius=numeric("ticketPropRadius",e.radius||0);
  }
  if(e.type==="qr"){
   e.backgroundColor=$("ticketPropQrBackground").value;e.borderColor=$("ticketPropQrBorder").value;
-  e.borderWidth=Number($("ticketPropQrBorderWidth").value);e.radius=Number($("ticketPropQrRadius").value);
+  e.borderWidth=numeric("ticketPropQrBorderWidth",e.borderWidth||1);e.radius=numeric("ticketPropQrRadius",e.radius||3);
  }
  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
- renderTicketEditorStage();renderTicketInspector();
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
-function addTicketEditorElement(){
- if(!ticketEditorIsAdmin()||!ticketEditorDesign)return;
- if(ticketEditorDesign.elements.length>=32){say("ticketEditorMessage","La plantilla admite un máximo de 32 elementos.",true);return;}
- const value=$("ticketAddElement").value.split(":");
+function addTicketEditorElement(explicitValue,recordHistory=true){
+ if(!ticketEditorIsAdmin()||!ticketEditorDesign)return null;
+ if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return null;}
+ const value=(explicitValue||$("ticketAddElement").value).split(":");
  const kind=value[0],subtype=value[1]||"";
  const logos=ticketEditorDesign.elements.filter(item=>item.type==="logo").length;
- if(kind==="logo"&&logos>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return;}
+ if(kind==="logo"&&logos>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return null;}
  const base={id:crypto.randomUUID(),x:10,y:18,w:35,h:10,z:Math.max(0,...ticketEditorDesign.elements.map(item=>Number(item.z)||0))+1};
  let item;
  if(kind==="field")item={...base,type:"field",field:subtype,fontSize:24,fontFamily:"Arial",fontWeight:"700",color:"#ffffff",align:"left",valign:"middle"};
  else if(kind==="text")item={...base,type:"text",text:"Escriba su texto",fontSize:24,fontFamily:"Arial",fontWeight:"600",color:"#ffffff",align:"left",valign:"middle"};
  else if(kind==="logo")item={...base,type:"logo",source:subtype,fit:"contain",w:14,h:18,backgroundColor:"#ffffff"};
+ else if(kind==="image")item={...base,type:"image",src:"",fit:"contain",w:28,h:24,borderColor:"#ffffff",borderWidth:0,radius:0};
  else if(kind==="qr")item={...base,type:"qr",w:18,h:28,backgroundColor:"#ffffff",borderColor:"#ffffff",borderWidth:1,radius:2};
  else item={...base,type:"shape",shape:subtype||"rect",w:20,h:12,fill:"#83b6d0",stroke:"#ffffff",strokeWidth:0,radius:2};
  ticketEditorDesign.elements.push(item);ticketEditorSelectedId=item.id;
- renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorStage();renderTicketInspector();renderTicketLayers();if(recordHistory)ticketEditorCommitHistory();
  say("ticketEditorMessage","Elemento añadido al lienzo. Puede moverlo y ajustar su tamaño.");
+ return item.id;
 }
 function duplicateTicketEditorElement(){
- const source=selectedTicketEditorElement();if(!source||!ticketEditorIsAdmin())return;
- if(ticketEditorDesign.elements.length>=32){say("ticketEditorMessage","La plantilla admite un máximo de 32 elementos.",true);return;}
+ const source=selectedTicketEditorElement();if(!source||source.locked||!ticketEditorIsAdmin())return;
+ if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
  if(source.type==="logo"&&ticketEditorDesign.elements.filter(item=>item.type==="logo").length>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return;}
  const copy={...cloneTicketDesign(source),id:crypto.randomUUID(),x:Math.min(100-source.w,source.x+3),y:Math.min(100-source.h,source.y+3),z:Math.max(...ticketEditorDesign.elements.map(item=>Number(item.z)||0))+1};
  ticketEditorDesign.elements.push(copy);ticketEditorSelectedId=copy.id;
- renderTicketEditorStage();renderTicketInspector();
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
 function deleteTicketEditorElement(){
- if(!selectedTicketEditorElement()||!ticketEditorIsAdmin())return;
+ const selected=selectedTicketEditorElement();if(!selected||selected.locked||!ticketEditorIsAdmin())return;
  ticketEditorDesign.elements=ticketEditorDesign.elements.filter(item=>item.id!==ticketEditorSelectedId);
- ticketEditorSelectedId="";renderTicketEditorStage();renderTicketInspector();
+ ticketEditorSelectedId="";ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
 function ticketEditorPointerDown(ev){
  if(!ticketEditorIsAdmin()||!ticketEditorDesign)return;
@@ -706,7 +919,9 @@ function ticketEditorPointerDown(ev){
  if(!node){ticketEditorSelectedId="";ticketEditorDrag=null;renderTicketEditorStage();renderTicketInspector();return;}
  const id=node.dataset.designId,e=ticketEditorDesign.elements.find(item=>item.id===id);if(!e)return;
  ticketEditorSelectedId=id;
+ if(e.locked){renderTicketInspector();renderTicketLayers();return;}
  const rect=stage.getBoundingClientRect();
+ stage.focus({preventScroll:true});
  ticketEditorDrag={id,startX:ev.clientX,startY:ev.clientY,rectWidth:rect.width,rectHeight:rect.height,
   x:e.x,y:e.y,w:e.w,h:e.h,resize:Boolean(ev.target.closest(".ticket-design-resize"))};
  stage.setPointerCapture?.(ev.pointerId);
@@ -720,14 +935,21 @@ function ticketEditorPointerDown(ev){
 function ticketEditorPointerMove(ev){
  if(!ticketEditorDrag||!ticketEditorIsAdmin())return;
  const drag=ticketEditorDrag,e=ticketEditorDesign.elements.find(item=>item.id===drag.id);if(!e)return;
- const dx=(ev.clientX-drag.startX)/Math.max(1,drag.rectWidth)*100;
- const dy=(ev.clientY-drag.startY)/Math.max(1,drag.rectHeight)*100;
+ const dx=(ev.clientX-drag.startX)/Math.max(1,drag.rectWidth*ticketEditorZoom)*100;
+ const dy=(ev.clientY-drag.startY)/Math.max(1,drag.rectHeight*ticketEditorZoom)*100;
+ const snap=$("ticketSnapGrid")?.checked===true;
+ const step=snap?5:0.1;
+ const snapTo=value=>Math.round(value/step)*step;
  if(drag.resize){
   e.w=Math.min(100-drag.x,Math.max(1,drag.w+dx));
   e.h=Math.min(100-drag.y,Math.max(1,drag.h+dy));
+  e.w=Math.min(100-drag.x,Math.max(1,snapTo(e.w)));
+  e.h=Math.min(100-drag.y,Math.max(1,snapTo(e.h)));
  }else{
   e.x=Math.min(100-e.w,Math.max(0,drag.x+dx));
   e.y=Math.min(100-e.h,Math.max(0,drag.y+dy));
+  e.x=Math.min(100-e.w,Math.max(0,snapTo(e.x)));
+  e.y=Math.min(100-e.h,Math.max(0,snapTo(e.y)));
  }
  const node=$("ticketEditorStage").querySelector('[data-design-id="'+drag.id+'"]');
  if(node){node.style.left=e.x+"%";node.style.top=e.y+"%";node.style.width=e.w+"%";node.style.height=e.h+"%";}
@@ -735,13 +957,15 @@ function ticketEditorPointerMove(ev){
 function ticketEditorPointerUp(){
  if(!ticketEditorDrag)return;
  ticketEditorDrag=null;ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
- renderTicketEditorStage();renderTicketInspector();
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
 async function saveTicketEditorTemplate(){
  if(!ticketEditorIsAdmin()||!ticketEditorDesign){say("ticketEditorMessage","Solo el administrador puede guardar plantillas.",true);return;}
  const name=$("ticketEditorName").value.trim();
  if(name.length<2||name.length>80){say("ticketEditorMessage","El nombre de la plantilla debe tener entre 2 y 80 caracteres.",true);return;}
  const design=normalizeTicketDesign(ticketEditorDesign);
+ const designBytes=new TextEncoder().encode(JSON.stringify(design)).length;
+ if(designBytes>5_500_000){say("ticketEditorMessage","El diseño supera 5,5 MB. Reduzca el tamaño de las imágenes o elimine recursos no utilizados antes de guardar.",true);return;}
  const button=$("ticketEditorSaveBtn");button.disabled=true;button.textContent="Guardando…";
  try{
   let result;
@@ -779,11 +1003,11 @@ async function deleteTicketEditorTemplate(){
   .eq("organization_id",currentProfile.organization_id);
  if(error){say("ticketEditorMessage",error.message,true);return;}
  ticketTemplates=ticketTemplates.filter(item=>item.id!==ticketEditorTemplateId);
- ticketEditorTemplateId="";ticketEditorDesign=createDefaultTicketDesign();ticketEditorSelectedId="";
+ ticketEditorTemplateId="";ticketEditorDesign=createBlankTicketDesign();ticketEditorSelectedId="";ticketEditorResetHistory();
  ticketSettings.template="classic";ticketSettings.customTemplateId=null;ticketSettings.customDesign=null;ticketSettings.customTemplateName="";
  saveTicketSettings();refreshTicketTemplateOptions();renderTicketPreview();
  $("ticketEditorName").value="";$("ticketEditorDeleteBtn").classList.add("hidden");
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  say("ticketEditorMessage","Plantilla eliminada.");
 }
 function handleTicketBackgroundUpload(ev){
@@ -793,7 +1017,7 @@ function handleTicketBackgroundUpload(ev){
  const reader=new FileReader();
  reader.onload=()=>{
   ticketEditorDesign.backgroundImage=String(reader.result||"");
-  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
+  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);ticketEditorCommitHistory();
   renderTicketEditorControls();renderTicketEditorStage();
   say("ticketEditorMessage","Imagen de fondo incorporada. Puede combinarla con patrones y elementos gráficos.");
  };
@@ -802,9 +1026,39 @@ function handleTicketBackgroundUpload(ev){
 }
 function removeTicketBackgroundImage(){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
- ticketEditorDesign.backgroundImage="";
+ ticketEditorDesign.backgroundImage="";ticketEditorCommitHistory();
  renderTicketEditorControls();renderTicketEditorStage();
  say("ticketEditorMessage","Imagen de fondo eliminada. Se mostrará el color o degradado configurado.");
+}
+function readTicketImage(file,maxBytes,onLoad,ev){
+ if(!file)return;
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type)){say("ticketEditorMessage","Use una imagen PNG, JPG o WebP.",true);if(ev)ev.target.value="";return;}
+ if(file.size>maxBytes){say("ticketEditorMessage","La imagen supera el límite permitido. Optimice el archivo antes de cargarlo.",true);if(ev)ev.target.value="";return;}
+ const reader=new FileReader();
+ reader.onload=()=>onLoad(String(reader.result||""));
+ reader.onerror=()=>say("ticketEditorMessage","No se pudo leer la imagen seleccionada.",true);
+ reader.readAsDataURL(file);if(ev)ev.target.value="";
+}
+function handleTicketElementImageUpload(ev){
+ const file=ev.target.files?.[0];if(!file||!ticketEditorIsAdmin())return;
+ readTicketImage(file,500*1024,src=>{
+  if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
+  const id=addTicketEditorElement("image",false),item=ticketEditorDesign.elements.find(element=>element.id===id);
+  if(!item)return;
+  item.src=src;item.w=30;item.h=28;item.fit="contain";
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  say("ticketEditorMessage","Imagen añadida. Puede moverla, recortarla y ajustar su tamaño.");
+ },ev);
+}
+function handleTicketReplaceImageUpload(ev){
+ const file=ev.target.files?.[0],item=selectedTicketEditorElement();
+ if(!file||!item||!["image","logo"].includes(item.type))return;
+ readTicketImage(file,500*1024,src=>{
+  if(item.type==="image"){item.src=src;}
+  else{item.source="custom";item.src=src;}
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  say("ticketEditorMessage","Imagen reemplazada correctamente.");
+ },ev);
 }
 function handleTicketEditorLogoUpload(ev){
  const file=ev.target.files?.[0],element=selectedTicketEditorElement();if(!file||!element||element.type!=="logo")return;
@@ -812,8 +1066,8 @@ function handleTicketEditorLogoUpload(ev){
  if(file.size>300*1024){say("ticketEditorMessage","El logo debe pesar como máximo 300 KB. Optimice la imagen antes de cargarla.",true);ev.target.value="";return;}
  const reader=new FileReader();
  reader.onload=()=>{
-  element.source="custom";element.src=String(reader.result||"");ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
-  $("ticketPropLogoSource").value="custom";renderTicketEditorStage();renderTicketInspector();
+  element.source="custom";element.src=String(reader.result||"");ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);ticketEditorCommitHistory();
+  $("ticketPropLogoSource").value="custom";renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
   say("ticketEditorMessage","Logo incorporado a la plantilla. Se guardará junto con el diseño.");
  };
  reader.onerror=()=>say("ticketEditorMessage","No se pudo leer la imagen seleccionada.",true);
@@ -829,16 +1083,38 @@ function bindTicketEditorEvents(){
  $("ticketAddElementBtn").addEventListener("click",addTicketEditorElement);
  $("ticketDuplicateElementBtn").addEventListener("click",duplicateTicketEditorElement);
  $("ticketDeleteElementBtn").addEventListener("click",deleteTicketEditorElement);
+ $("ticketUndoBtn").addEventListener("click",ticketEditorUndo);
+ $("ticketRedoBtn").addEventListener("click",ticketEditorRedo);
+ $("ticketDuplicateTopBtn").addEventListener("click",duplicateTicketEditorElement);
+ $("ticketBringForwardBtn").addEventListener("click",()=>ticketEditorReorderLayers("front"));
+ $("ticketSendBackwardBtn").addEventListener("click",()=>ticketEditorReorderLayers("back"));
+ $("ticketAlignCenterBtn").addEventListener("click",()=>ticketEditorAlign("center"));
+ $("ticketAlignMiddleBtn").addEventListener("click",()=>ticketEditorAlign("middle"));
+ $("ticketZoomOutBtn").addEventListener("click",()=>ticketEditorZoomChange(-.1));
+ $("ticketZoomInBtn").addEventListener("click",()=>ticketEditorZoomChange(.1));
+ $("ticketZoomFitBtn").addEventListener("click",ticketEditorZoomFit);
+ $("ticketLayerList").addEventListener("click",handleTicketLayerClick);
+ $("ticketElementImageUpload").addEventListener("change",handleTicketElementImageUpload);
+ $("ticketReplaceImageBtn").addEventListener("click",()=>$("ticketReplaceImageUpload").click());
+ $("ticketReplaceImageUpload").addEventListener("change",handleTicketReplaceImageUpload);
  $("ticketCustomLogoUpload").addEventListener("change",handleTicketEditorLogoUpload);
  $("ticketBackgroundImageUpload").addEventListener("change",handleTicketBackgroundUpload);
  $("ticketBackgroundImageRemoveBtn").addEventListener("click",removeTicketBackgroundImage);
+ $("ticketSnapGrid").addEventListener("change",renderTicketEditorStage);
+ $("ticketEditorPanel").addEventListener("click",ev=>{
+  const preset=ev.target.closest("[data-ticket-preset]");
+  if(preset){applyTicketEditorPreset(preset.dataset.ticketPreset);return;}
+  const add=ev.target.closest("[data-ticket-quick-add]");
+  if(add)ticketEditorAddFromLibrary(add.dataset.ticketQuickAdd);
+ });
+ document.addEventListener("keydown",ticketEditorKeydown);
  const globalLiveIds=["ticketBackgroundType","ticketPattern","ticketCanvasColor1","ticketCanvasColor2","ticketCornerStyle","ticketBorderColor"];
- globalLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorGlobal);$(id).addEventListener("change",updateTicketEditorGlobal);});
+ globalLiveIds.forEach(id=>{$(id).addEventListener("input",()=>updateTicketEditorGlobal(false));$(id).addEventListener("change",()=>updateTicketEditorGlobal(true));});
  const globalNumberIds=["ticketCanvasWidth","ticketCanvasHeight","ticketGradientAngle","ticketCornerRadius","ticketBorderWidth"];
  globalNumberIds.forEach(id=>$(id).addEventListener("change",updateTicketEditorGlobal));
- const propertyLiveIds=["ticketPropText","ticketPropFontFamily","ticketPropFontWeight","ticketPropColor","ticketPropAlign","ticketPropVAlign","ticketPropLogoSource","ticketPropLogoFit","ticketPropShape","ticketPropFill","ticketPropStroke","ticketPropRadius","ticketPropQrBackground","ticketPropQrBorder","ticketPropQrRadius"];
- propertyLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorElement);$(id).addEventListener("change",updateTicketEditorElement);});
- const propertyNumberIds=["ticketPropX","ticketPropY","ticketPropW","ticketPropH","ticketPropFontSize","ticketPropStrokeWidth","ticketPropQrBorderWidth"];
+ const propertyLiveIds=["ticketPropText","ticketPropFontFamily","ticketPropFontWeight","ticketPropColor","ticketPropAlign","ticketPropVAlign","ticketPropItalic","ticketPropUppercase","ticketPropShadow","ticketPropShadowColor","ticketPropLogoSource","ticketPropLogoFit","ticketPropImageFit","ticketPropImagePosition","ticketPropImageBorder","ticketPropShape","ticketPropFill","ticketPropStroke","ticketPropRadius","ticketPropQrBackground","ticketPropQrBorder","ticketPropQrRadius"];
+ propertyLiveIds.forEach(id=>{$(id).addEventListener("change",updateTicketEditorElement);});
+ const propertyNumberIds=["ticketPropX","ticketPropY","ticketPropW","ticketPropH","ticketPropRotation","ticketPropOpacity","ticketPropFontSize","ticketPropLetterSpacing","ticketPropLineHeight","ticketPropStrokeWidth","ticketPropQrBorderWidth","ticketPropImageBorderWidth","ticketPropImageRadius"];
  propertyNumberIds.forEach(id=>$(id).addEventListener("change",updateTicketEditorElement));
  $("ticketEditorStage").addEventListener("pointerdown",ticketEditorPointerDown);
  $("ticketEditorStage").addEventListener("pointermove",ticketEditorPointerMove);

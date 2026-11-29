@@ -13,7 +13,7 @@ const FIELD_LABELS = {
 };
 const ALLOWED_FIELDS = new Set(Object.keys(FIELD_LABELS));
 const ALLOWED_FONTS = new Set(["Arial", "Georgia", "Inter", "Verdana", "Times New Roman", "Trebuchet MS", "Courier New"]);
-const ALLOWED_TYPES = new Set(["field", "text", "logo", "qr", "shape"]);
+const ALLOWED_TYPES = new Set(["field", "text", "logo", "image", "qr", "shape"]);
 const clamp = (value, min, max, fallback) => {
   const n = Number(value);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
@@ -56,7 +56,7 @@ export function normalizeTicketDesign(value) {
   const base = createDefaultTicketDesign();
   const widthMm = clamp(source.widthMm, 80, 350, base.widthMm);
   const heightMm = clamp(source.heightMm, 60, 350, base.heightMm);
-  const elements = Array.isArray(source.elements) ? source.elements.slice(0, 32) : base.elements;
+  const elements = Array.isArray(source.elements) ? source.elements.slice(0, 64) : base.elements;
   return {
     version: 1,
     widthMm,
@@ -82,6 +82,16 @@ export function normalizeTicketDesign(value) {
         w: clamp(e.w, 1, 100, 25),
         h: clamp(e.h, 1, 100, 10),
         z: clamp(e.z, 1, 100, index + 1),
+        rotation: clamp(e.rotation, -180, 180, 0),
+        hidden: e.hidden === true,
+        locked: e.locked === true,
+        shadow: e.shadow === true,
+        shadowColor: validColor(e.shadowColor, "#000000"),
+        letterSpacing: clamp(e.letterSpacing, -5, 20, 0),
+        lineHeight: clamp(e.lineHeight, 0.8, 2.5, 1.12),
+        italic: e.italic === true,
+        uppercase: e.uppercase === true,
+        textTransform: ["none", "uppercase", "lowercase"].includes(e.textTransform) ? e.textTransform : "none",
         fontSize: clamp(e.fontSize, 6, 120, 24),
         fontFamily: ALLOWED_FONTS.has(e.fontFamily) ? e.fontFamily : "Arial",
         fontWeight: ["400", "500", "600", "700", "800"].includes(String(e.fontWeight)) ? String(e.fontWeight) : "400",
@@ -101,8 +111,16 @@ export function normalizeTicketDesign(value) {
         normalized.src = normalized.source === "custom" && typeof e.src === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(e.src) ? e.src.slice(0, 450000) : "";
         normalized.fit = e.fit === "cover" ? "cover" : "contain";
       }
+      if (type === "image") {
+        normalized.src = typeof e.src === "string" && /^data:image\/(png|jpeg|webp);base64,/i.test(e.src) ? e.src.slice(0, 1200000) : "";
+        normalized.fit = e.fit === "cover" ? "cover" : "contain";
+        normalized.objectPosition = ["center", "top", "bottom", "left", "right"].includes(e.objectPosition) ? e.objectPosition : "center";
+        normalized.borderColor = validColor(e.borderColor, "#ffffff");
+        normalized.borderWidth = clamp(e.borderWidth, 0, 12, 0);
+        normalized.radius = clamp(e.radius, 0, 50, 0);
+      }
       if (type === "shape") {
-        normalized.shape = ["rect", "circle", "line"].includes(e.shape) ? e.shape : "rect";
+        normalized.shape = ["rect", "circle", "line", "triangle", "star", "pill"].includes(e.shape) ? e.shape : "rect";
         normalized.fill = validColor(e.fill, "#83b6d0");
         normalized.stroke = validColor(e.stroke, "#ffffff");
         normalized.strokeWidth = clamp(e.strokeWidth, 0, 12, 0);
@@ -182,10 +200,12 @@ export function renderTicketDesign(value, data = {}, options = {}) {
   const fields = FIELD_VALUES(data);
   const logoSources = data.logos || {};
   for (const element of design.elements) {
+    if (element.hidden) continue;
     const node = document.createElement("div");
     node.className = "ticket-design-item" + (editor && selectedId === element.id ? " selected" : "");
     node.dataset.designId = element.id;
     node.dataset.designType = element.type;
+    node.dataset.locked = element.locked ? "true" : "false";
     node.style.position = "absolute";
     node.style.left = element.x + "%";
     node.style.top = element.y + "%";
@@ -194,7 +214,10 @@ export function renderTicketDesign(value, data = {}, options = {}) {
     node.style.zIndex = String(element.z || 1);
     node.style.boxSizing = "border-box";
     node.style.opacity = String(element.opacity ?? 1);
+    node.style.transform = element.rotation ? "rotate(" + element.rotation + "deg)" : "none";
+    node.style.transformOrigin = "center center";
     node.style.overflow = "hidden";
+    if (element.shadow) node.style.boxShadow = "0 3px 12px " + element.shadowColor + "55";
     if (element.type === "field" || element.type === "text") {
       const text = document.createElement("div");
       text.textContent = element.type === "field" ? fields[element.field] : element.text;
@@ -206,12 +229,35 @@ export function renderTicketDesign(value, data = {}, options = {}) {
       text.style.textAlign = element.align;
       text.style.whiteSpace = "pre-wrap";
       text.style.overflowWrap = "anywhere";
-      text.style.lineHeight = "1.12";
+      text.style.lineHeight = String(element.lineHeight || 1.12);
+      text.style.letterSpacing = (element.letterSpacing || 0) + "px";
+      text.style.fontStyle = element.italic ? "italic" : "normal";
+      text.style.textTransform = element.uppercase ? "uppercase" : (element.textTransform || "none");
       text.style.fontFamily = element.fontFamily;
       text.style.fontWeight = element.fontWeight;
       text.style.fontSize = print ? (element.fontSize / 900 * widthMm) + "mm" : (element.fontSize * (900 / 900)) + "px";
       text.style.color = element.color;
+      if (element.shadow) text.style.textShadow = "0 2px 6px " + element.shadowColor + "88";
       node.appendChild(text);
+    } else if (element.type === "image") {
+      const img = document.createElement("img");
+      img.alt = "Imagen decorativa";
+      img.style.width = "100%";
+      img.style.height = "100%";
+      img.style.display = element.src ? "block" : "none";
+      img.style.objectFit = element.fit || "contain";
+      img.style.objectPosition = element.objectPosition || "center";
+      img.style.background = element.backgroundColor || "transparent";
+      img.style.border = element.borderWidth + (print ? "mm " : "px ") + "solid " + element.borderColor;
+      img.style.borderRadius = element.radius + (print ? "mm" : "px");
+      if (element.src) img.src = element.src;
+      else if (editor) {
+        const placeholder = document.createElement("span");
+        placeholder.textContent = "IMAGEN";
+        placeholder.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#51475a;font:700 18px Arial,sans-serif;pointer-events:none;";
+        node.appendChild(placeholder);
+      }
+      node.appendChild(img);
     } else if (element.type === "logo" || element.type === "qr") {
       const img = document.createElement("img");
       img.alt = element.type === "qr" ? "Código QR" : "Logotipo";
@@ -239,7 +285,9 @@ export function renderTicketDesign(value, data = {}, options = {}) {
     } else if (element.type === "shape") {
       node.style.background = element.shape === "line" ? "transparent" : element.fill;
       node.style.border = element.strokeWidth + (print ? "mm " : "px ") + "solid " + element.stroke;
-      node.style.borderRadius = element.shape === "circle" ? "50%" : (element.radius + (print ? "mm" : "px"));
+      node.style.borderRadius = element.shape === "circle" ? "50%" : (element.shape === "pill" ? "999px" : (element.radius + (print ? "mm" : "px")));
+      if (element.shape === "triangle") node.style.clipPath = "polygon(50% 0,100% 100%,0 100%)";
+      if (element.shape === "star") node.style.clipPath = "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)";
       if (element.shape === "line") {
         node.style.border = "0";
         node.style.borderTop = Math.max(element.strokeWidth, 1) + (print ? "mm " : "px ") + "solid " + element.stroke;

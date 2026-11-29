@@ -160,42 +160,89 @@
           </div>
         </div>
         <p id="ticketEditorMessage" class="message" role="status"></p>
-        <div class="ticket-editor-layout">
+        <div class="ticket-editor-layout ticket-editor-canva">
+          <aside class="ticket-editor-library">
+            <div class="ticket-library-tabs">
+              <span class="active">Diseño y elementos</span>
+            </div>
+            <section class="ticket-library-section">
+              <h3>Comenzar</h3>
+              <button type="button" class="ticket-library-tile" data-ticket-preset="blank"><span class="ticket-tile-icon">＋</span><span><strong>Lienzo vacío</strong><small>Construya desde cero</small></span></button>
+              <button type="button" class="ticket-library-tile" data-ticket-preset="confluence"><span class="ticket-tile-icon">✦</span><span><strong>Encuentro juvenil</strong><small>Composición editorial inspirada en Confluye</small></span></button>
+            </section>
+            <section class="ticket-library-section">
+              <h3>Texto</h3>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="text">＋ Cuadro de texto</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="text-title">Título principal</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="text-subtitle">Subtítulo</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="text-eyebrow">Texto pequeño / etiqueta</button>
+            </section>
+            <section class="ticket-library-section">
+              <h3>Datos automáticos</h3>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:eventName">Nombre del evento</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:attendeeName">Nombre del participante</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:organization">Organización</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:date">Fecha</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:time">Horario</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:place">Lugar</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:row">Fila</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="field:seat">Asiento</button>
+            </section>
+            <section class="ticket-library-section">
+              <h3>Elementos</h3>
+              <div class="ticket-shape-grid">
+                <button type="button" data-ticket-quick-add="shape:rect" title="Rectángulo">▭</button>
+                <button type="button" data-ticket-quick-add="shape:circle" title="Círculo">●</button>
+                <button type="button" data-ticket-quick-add="shape:triangle" title="Triángulo">▲</button>
+                <button type="button" data-ticket-quick-add="shape:star" title="Estrella">★</button>
+                <button type="button" data-ticket-quick-add="shape:line" title="Línea">／</button>
+                <button type="button" data-ticket-quick-add="shape:pill" title="Cápsula">▰</button>
+              </div>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="qr">＋ Código QR</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="logo:institution">＋ Logo institucional</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="logo:project">＋ Logo de proyecto</button>
+              <button type="button" class="ticket-library-action" data-ticket-quick-add="logo:partner">＋ Logo de aliado</button>
+            </section>
+            <section class="ticket-library-section">
+              <h3>Imágenes</h3>
+              <label class="ticket-upload-button">＋ Cargar imagen<input id="ticketElementImageUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <small class="muted">PNG, JPG o WebP. Hasta 500 KB por imagen.</small>
+            </section>
+            <section class="ticket-library-section ticket-layers-section">
+              <h3>Capas <span id="ticketLayerCount">0</span></h3>
+              <div id="ticketLayerList" class="ticket-layer-list"><p class="muted">Todavía no hay elementos.</p></div>
+            </section>
+            <select id="ticketAddElement" class="hidden" aria-hidden="true">
+              <option value="text">Texto</option><option value="qr">QR</option>
+              <option value="logo:institution">Logo</option><option value="shape:rect">Rectángulo</option>
+              <option value="field:eventName">Evento</option>
+            </select>
+            <button id="ticketAddElementBtn" type="button" class="hidden">Añadir</button>
+          </aside>
           <div class="ticket-editor-workspace">
+            <div class="ticket-editor-contextbar">
+              <div class="ticket-editor-history-actions">
+                <button id="ticketUndoBtn" type="button" class="secondary" title="Deshacer (⌘Z)" disabled>↶</button>
+                <button id="ticketRedoBtn" type="button" class="secondary" title="Rehacer (⇧⌘Z)" disabled>↷</button>
+                <span class="ticket-toolbar-divider"></span>
+                <button id="ticketDuplicateTopBtn" type="button" class="secondary" title="Duplicar elemento">Duplicar</button>
+                <button id="ticketBringForwardBtn" type="button" class="secondary" title="Traer adelante">↑ Capa</button>
+                <button id="ticketSendBackwardBtn" type="button" class="secondary" title="Enviar atrás">↓ Capa</button>
+                <button id="ticketAlignCenterBtn" type="button" class="secondary" title="Centrar horizontalmente">↔ Centrar</button>
+                <button id="ticketAlignMiddleBtn" type="button" class="secondary" title="Centrar verticalmente">↕ Centrar</button>
+              </div>
+              <div class="ticket-editor-view-actions">
+                <label class="ticket-snap-toggle"><input id="ticketSnapGrid" type="checkbox" checked> Ajustar a guías</label>
+                <button id="ticketZoomOutBtn" type="button" class="secondary">−</button>
+                <strong id="ticketZoomLabel">100%</strong>
+                <button id="ticketZoomInBtn" type="button" class="secondary">＋</button>
+                <button id="ticketZoomFitBtn" type="button" class="secondary">Ajustar</button>
+              </div>
+            </div>
             <div class="ticket-editor-stage-wrap">
-              <div id="ticketEditorStage" class="ticket-editor-stage" aria-label="Lienzo de diseño de entrada"></div>
+              <div id="ticketEditorStage" class="ticket-editor-stage" tabindex="0" aria-label="Lienzo de diseño de entrada" title="Seleccione y mueva elementos. Use las flechas del teclado para ajustes precisos."></div>
             </div>
-            <div class="ticket-editor-addbar">
-              <label>Añadir elemento
-                <select id="ticketAddElement">
-                  <optgroup label="Datos automáticos">
-                    <option value="field:attendeeName">Nombre del participante</option>
-                    <option value="field:organization">Organización</option>
-                    <option value="field:eventName">Nombre del evento</option>
-                    <option value="field:eventDescription">Descripción del evento</option>
-                    <option value="field:date">Fecha</option>
-                    <option value="field:time">Horario</option>
-                    <option value="field:place">Lugar</option>
-                    <option value="field:row">Fila</option>
-                    <option value="field:seat">Asiento</option>
-                    <option value="field:accessLabel">Texto de acceso</option>
-                    <option value="field:website">Sitio web</option>
-                  </optgroup>
-                  <optgroup label="Elementos gráficos">
-                    <option value="text">Texto libre</option>
-                    <option value="logo:institution">Logo institucional</option>
-                    <option value="logo:project">Logo de proyecto</option>
-                    <option value="logo:partner">Logo de aliado</option>
-                    <option value="qr">Código QR</option>
-                    <option value="shape:rect">Rectángulo</option>
-                    <option value="shape:circle">Círculo</option>
-                    <option value="shape:line">Línea</option>
-                  </optgroup>
-                </select>
-              </label>
-              <button id="ticketAddElementBtn" type="button" class="secondary">Añadir</button>
-              <span class="muted">Arrastre los elementos para moverlos. Use la esquina inferior derecha para cambiar su tamaño.</span>
-            </div>
+            <div class="ticket-editor-statusbar"><span>Seleccione un objeto para editarlo</span><span>⌘/Ctrl + Z: deshacer · Supr: eliminar · Flechas: mover</span></div>
           </div>
           <aside class="ticket-editor-inspector">
             <div class="ticket-editor-section">
@@ -218,13 +265,15 @@
             </div>
             <div class="ticket-editor-section">
               <h3>Elemento seleccionado</h3>
-              <p id="ticketInspectorEmpty" class="muted">Seleccione un elemento del lienzo para editar sus propiedades.</p>
+              <p id="ticketInspectorEmpty" class="muted">Seleccione un elemento del lienzo o una capa para editar sus propiedades.</p>
               <div id="ticketInspectorFields" class="hidden">
                 <div class="ticket-editor-fields ticket-position-fields">
                   <label>X (%)<input id="ticketPropX" type="number" min="0" max="100" step="0.5"></label>
                   <label>Y (%)<input id="ticketPropY" type="number" min="0" max="100" step="0.5"></label>
                   <label>Ancho (%)<input id="ticketPropW" type="number" min="1" max="100" step="0.5"></label>
                   <label>Alto (%)<input id="ticketPropH" type="number" min="1" max="100" step="0.5"></label>
+                  <label>Rotación (°)<input id="ticketPropRotation" type="number" min="-180" max="180"></label>
+                  <label>Opacidad (%)<input id="ticketPropOpacity" type="number" min="0" max="100"></label>
                 </div>
                 <div id="ticketTextProps" class="ticket-editor-subsection">
                   <label id="ticketPropTextLabel">Contenido<textarea id="ticketPropText" rows="2" maxlength="500"></textarea></label>
@@ -235,15 +284,31 @@
                     <label>Color de texto<input id="ticketPropColor" type="color"></label>
                     <label>Alineación<select id="ticketPropAlign"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></label>
                     <label>Vertical<select id="ticketPropVAlign"><option value="top">Arriba</option><option value="middle">Centro</option><option value="bottom">Abajo</option></select></label>
+                    <label>Espaciado (px)<input id="ticketPropLetterSpacing" type="number" min="-5" max="20" step="0.5"></label>
+                    <label>Interlineado<input id="ticketPropLineHeight" type="number" min="0.8" max="2.5" step="0.1"></label>
                   </div>
+                  <label class="ticket-style-toggle"><input id="ticketPropItalic" type="checkbox"> Cursiva</label>
+                  <label class="ticket-style-toggle"><input id="ticketPropUppercase" type="checkbox"> Mayúsculas</label>
+                  <label class="ticket-style-toggle"><input id="ticketPropShadow" type="checkbox"> Sombra de texto</label>
+                  <label>Color de sombra<input id="ticketPropShadowColor" type="color" value="#000000"></label>
                 </div>
                 <div id="ticketLogoProps" class="ticket-editor-subsection hidden">
                   <label>Origen del logo<select id="ticketPropLogoSource"><option value="institution">Institucional (actividad)</option><option value="project">Proyecto (actividad)</option><option value="partner">Aliado (actividad)</option><option value="custom">Imagen propia de la plantilla</option></select></label>
                   <label id="ticketCustomLogoUploadLabel" class="hidden">Cargar imagen<input id="ticketCustomLogoUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
                   <label>Ajuste de imagen<select id="ticketPropLogoFit"><option value="contain">Contener</option><option value="cover">Rellenar</option></select></label>
                 </div>
+                <div id="ticketImageProps" class="ticket-editor-subsection hidden">
+                  <label>Ajuste de imagen<select id="ticketPropImageFit"><option value="contain">Contener</option><option value="cover">Rellenar / recortar</option></select></label>
+                  <label>Posición de imagen<select id="ticketPropImagePosition"><option value="center">Centro</option><option value="top">Arriba</option><option value="bottom">Abajo</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></label>
+                  <div class="ticket-editor-fields">
+                    <label>Color de borde<input id="ticketPropImageBorder" type="color"></label>
+                    <label>Grosor de borde<input id="ticketPropImageBorderWidth" type="number" min="0" max="12"></label>
+                    <label>Radio de esquina<input id="ticketPropImageRadius" type="number" min="0" max="50"></label>
+                  </div>
+                  <div class="ticket-editor-actions"><button id="ticketReplaceImageBtn" type="button" class="secondary">Reemplazar imagen</button><input id="ticketReplaceImageUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+                </div>
                 <div id="ticketShapeProps" class="ticket-editor-subsection hidden">
-                  <label>Forma<select id="ticketPropShape"><option value="rect">Rectángulo</option><option value="circle">Círculo</option><option value="line">Línea</option></select></label>
+                  <label>Forma<select id="ticketPropShape"><option value="rect">Rectángulo</option><option value="circle">Círculo</option><option value="line">Línea</option><option value="triangle">Triángulo</option><option value="star">Estrella</option><option value="pill">Cápsula</option></select></label>
                   <div class="ticket-editor-fields">
                     <label>Relleno<input id="ticketPropFill" type="color"></label>
                     <label>Contorno<input id="ticketPropStroke" type="color"></label>
