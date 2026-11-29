@@ -690,11 +690,12 @@ function openTicketEditor(){
   ticketEditorTemplateId=ticketSettings.customTemplateId||"";
   $("ticketEditorName").value=ticketSettings.customTemplateName||"";
  }else{
-  ticketEditorDesign=createDefaultTicketDesign();
+  ticketEditorDesign=createBlankTicketDesign();
   ticketEditorTemplateId="";
   $("ticketEditorName").value="";
  }
  ticketEditorSelectedId="";
+ ticketEditorZoom=1;ticketEditorResetHistory();
  $("ticketEditorNewBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
  $("ticketEditorCopyBtn").classList.toggle("hidden",!ticketEditorIsAdmin()||!ticketEditorTemplateId);
  $("ticketEditorSaveBtn").classList.toggle("hidden",!ticketEditorIsAdmin());
@@ -703,17 +704,17 @@ function openTicketEditor(){
  document.querySelectorAll("#ticketEditorPanel input,#ticketEditorPanel select,#ticketEditorPanel textarea").forEach(control=>{control.disabled=readOnly;});
  document.querySelectorAll("#ticketEditorPanel button").forEach(button=>{button.disabled=readOnly&&button.id!=="ticketEditorCloseBtn";});
  $("ticketEditorStage").classList.toggle("ticket-editor-readonly",readOnly);
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  if(!ticketEditorIsAdmin())say("ticketEditorMessage","Vista de solo lectura. Solo el administrador puede crear, modificar o eliminar las plantillas de la organización.");
  else say("ticketEditorMessage",ticketEditorTemplateId?"Edite los elementos y guarde los cambios de esta plantilla.":"Diseñe una nueva plantilla y guárdela para reutilizarla.");
 }
 function closeTicketEditor(){$("ticketEditorPanel").classList.add("hidden");}
 function newTicketEditorDesign(){
  if(!ticketEditorIsAdmin())return;
- ticketEditorDesign=createDefaultTicketDesign();ticketEditorTemplateId="";ticketEditorSelectedId="";
+ ticketEditorDesign=createBlankTicketDesign();ticketEditorTemplateId="";ticketEditorSelectedId="";
  $("ticketEditorName").value="";
  $("ticketEditorCopyBtn").classList.add("hidden");$("ticketEditorDeleteBtn").classList.add("hidden");
- renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();
+ ticketEditorResetHistory();renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
  say("ticketEditorMessage","Nueva plantilla en blanco lista para editar. Puede añadir, mover, redimensionar y eliminar elementos.");
 }
 function copyTicketEditorTemplate(){
@@ -753,18 +754,19 @@ function ticketEditorPreviewData(){
 }
 function scaleTicketEditorStage(){
  const stage=$("ticketEditorStage"),root=stage?.querySelector(".ticket-custom");if(!stage||!root||!ticketEditorDesign)return;
- const scale=stage.clientWidth/900;
+ const scale=stage.clientWidth/900*ticketEditorZoom;
  root.style.transform="scale("+scale+")";
 }
 function renderTicketEditorStage(){
  const stage=$("ticketEditorStage");if(!stage||!ticketEditorDesign)return;
  stage.innerHTML="";
  stage.style.aspectRatio=ticketEditorDesign.widthMm+"/"+ticketEditorDesign.heightMm;
+ stage.classList.toggle("ticket-editor-grid-on",Boolean($("ticketSnapGrid")?.checked));
  const data=ticketEditorPreviewData();
  const qrSrc=ticketQrDataUrl(selectedRegistration($("ticketRegistration").value)?.qr_token||"ESPACIO-ACREDITA");
  const root=renderTicketDesign(ticketEditorDesign,data,{editor:true,selectedId:ticketEditorSelectedId,qrSrc});
  root.style.position="absolute";root.style.left="0";root.style.top="0";root.style.transformOrigin="top left";
- stage.appendChild(root);scaleTicketEditorStage();
+ stage.appendChild(root);scaleTicketEditorStage();renderTicketLayers();
 }
 function setTicketInspectorValue(id,value){const el=$(id);if(el)el.value=value??"";}
 function renderTicketInspector(){
