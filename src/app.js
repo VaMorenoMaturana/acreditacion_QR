@@ -18,7 +18,7 @@ const TICKET_DEFAULT_COLORS = {
 };
 let ticketSettings={template:"classic",customTemplateId:null,customDesign:null,customTemplateName:"",colors:{classic:{...TICKET_DEFAULT_COLORS.classic},vertical:{...TICKET_DEFAULT_COLORS.vertical}}};
 let ticketTemplates=[],ticketEditorDesign=null,ticketEditorTemplateId="",ticketEditorSelectedId="",ticketEditorDrag=null;
-let ticketEditorHistory=[],ticketEditorHistoryIndex=-1,ticketEditorZoom=1,ticketEditorHistoryLimit=60;
+let ticketEditorHistory=[],ticketEditorHistoryIndex=-1,ticketEditorZoom=1,ticketEditorHistoryLimit=20;
 let mailSettingsMeta=null,mailConnected=false,mailLogsByRegistration=new Map(),mailSending=false,mailLogsReady=false,mailLogsActivityId="";
 const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say = (id, message, bad=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=bad?"#9b2828":"";} };
@@ -828,7 +828,7 @@ function renderTicketInspector(){
  if(isField)$("ticketPropText").disabled=true;
  $("ticketDuplicateElementBtn").disabled=lockControls;$("ticketDeleteElementBtn").disabled=lockControls;
 }
-function updateTicketEditorGlobal(){
+function updateTicketEditorGlobal(recordHistory=true){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
  const d=ticketEditorDesign;
  d.widthMm=Number($("ticketCanvasWidth").value)||d.widthMm;
@@ -842,7 +842,7 @@ function updateTicketEditorGlobal(){
  d.cornerRadiusMm=Number($("ticketCornerRadius").value)||0;
  d.borderWidthMm=Number($("ticketBorderWidth").value)||0;
  d.borderColor=$("ticketBorderColor").value;
- ticketEditorDesign=normalizeTicketDesign(d);ticketEditorCommitHistory();
+ ticketEditorDesign=normalizeTicketDesign(d);if(recordHistory)ticketEditorCommitHistory();
  renderTicketEditorControls();renderTicketEditorStage();
 }
 function updateTicketEditorElement(){
@@ -1106,7 +1106,7 @@ function bindTicketEditorEvents(){
  });
  document.addEventListener("keydown",ticketEditorKeydown);
  const globalLiveIds=["ticketBackgroundType","ticketPattern","ticketCanvasColor1","ticketCanvasColor2","ticketCornerStyle","ticketBorderColor"];
- globalLiveIds.forEach(id=>{$(id).addEventListener("input",updateTicketEditorGlobal);$(id).addEventListener("change",updateTicketEditorGlobal);});
+ globalLiveIds.forEach(id=>{$(id).addEventListener("input",()=>updateTicketEditorGlobal(false));$(id).addEventListener("change",()=>updateTicketEditorGlobal(true));});
  const globalNumberIds=["ticketCanvasWidth","ticketCanvasHeight","ticketGradientAngle","ticketCornerRadius","ticketBorderWidth"];
  globalNumberIds.forEach(id=>$(id).addEventListener("change",updateTicketEditorGlobal));
  const propertyLiveIds=["ticketPropText","ticketPropFontFamily","ticketPropFontWeight","ticketPropColor","ticketPropAlign","ticketPropVAlign","ticketPropItalic","ticketPropUppercase","ticketPropShadow","ticketPropShadowColor","ticketPropLogoSource","ticketPropLogoFit","ticketPropImageFit","ticketPropImagePosition","ticketPropImageBorder","ticketPropShape","ticketPropFill","ticketPropStroke","ticketPropRadius","ticketPropQrBackground","ticketPropQrBorder","ticketPropQrRadius"];
