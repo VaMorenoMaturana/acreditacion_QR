@@ -578,8 +578,7 @@ function ticketEditorAddFromLibrary(value){
   }
   return;
  }
- $("ticketAddElement").value=value;
- addTicketEditorElement();
+ addTicketEditorElement(value);
 }
 function createBlankTicketDesign(){
  const design=createDefaultTicketDesign();
