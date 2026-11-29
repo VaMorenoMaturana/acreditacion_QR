@@ -843,44 +843,58 @@ function updateTicketEditorGlobal(){
 }
 function updateTicketEditorElement(){
  if(!ticketEditorDesign||!ticketEditorIsAdmin())return;
- const e=selectedTicketEditorElement();if(!e)return;
- e.x=Number($("ticketPropX").value);e.y=Number($("ticketPropY").value);
- e.w=Number($("ticketPropW").value);e.h=Number($("ticketPropH").value);
+ const e=selectedTicketEditorElement();if(!e||e.locked)return;
+ const numeric=(id,fallback)=>{const n=Number($(id).value);return Number.isFinite(n)?n:fallback;};
+ e.x=numeric("ticketPropX",e.x);e.y=numeric("ticketPropY",e.y);
+ e.w=numeric("ticketPropW",e.w);e.h=numeric("ticketPropH",e.h);
+ e.rotation=numeric("ticketPropRotation",e.rotation||0);
+ e.opacity=numeric("ticketPropOpacity",Math.round((e.opacity??1)*100))/100;
  if(e.type==="text"||e.type==="field"){
-  e.fontSize=Number($("ticketPropFontSize").value);
+  e.fontSize=numeric("ticketPropFontSize",e.fontSize||24);
   e.fontFamily=$("ticketPropFontFamily").value;e.fontWeight=$("ticketPropFontWeight").value;
   e.color=$("ticketPropColor").value;e.align=$("ticketPropAlign").value;e.valign=$("ticketPropVAlign").value;
+  e.letterSpacing=numeric("ticketPropLetterSpacing",e.letterSpacing||0);
+  e.lineHeight=numeric("ticketPropLineHeight",e.lineHeight||1.12);
+  e.italic=$("ticketPropItalic").checked;e.uppercase=$("ticketPropUppercase").checked;
+  e.shadow=$("ticketPropShadow").checked;e.shadowColor=$("ticketPropShadowColor").value;
   if(e.type==="text")e.text=$("ticketPropText").value;
  }
  if(e.type==="logo"){e.source=$("ticketPropLogoSource").value;e.fit=$("ticketPropLogoFit").value;}
+ if(e.type==="image"){
+  e.fit=$("ticketPropImageFit").value;e.objectPosition=$("ticketPropImagePosition").value;
+  e.borderColor=$("ticketPropImageBorder").value;e.borderWidth=numeric("ticketPropImageBorderWidth",e.borderWidth||0);
+  e.radius=numeric("ticketPropImageRadius",e.radius||0);
+ }
  if(e.type==="shape"){
   e.shape=$("ticketPropShape").value;e.fill=$("ticketPropFill").value;e.stroke=$("ticketPropStroke").value;
-  e.strokeWidth=Number($("ticketPropStrokeWidth").value);e.radius=Number($("ticketPropRadius").value);
+  e.strokeWidth=numeric("ticketPropStrokeWidth",e.strokeWidth||0);e.radius=numeric("ticketPropRadius",e.radius||0);
  }
  if(e.type==="qr"){
   e.backgroundColor=$("ticketPropQrBackground").value;e.borderColor=$("ticketPropQrBorder").value;
-  e.borderWidth=Number($("ticketPropQrBorderWidth").value);e.radius=Number($("ticketPropQrRadius").value);
+  e.borderWidth=numeric("ticketPropQrBorderWidth",e.borderWidth||1);e.radius=numeric("ticketPropQrRadius",e.radius||3);
  }
  ticketEditorDesign=normalizeTicketDesign(ticketEditorDesign);
- renderTicketEditorStage();renderTicketInspector();
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
-function addTicketEditorElement(){
- if(!ticketEditorIsAdmin()||!ticketEditorDesign)return;
- if(ticketEditorDesign.elements.length>=32){say("ticketEditorMessage","La plantilla admite un máximo de 32 elementos.",true);return;}
- const value=$("ticketAddElement").value.split(":");
+function addTicketEditorElement(explicitValue){
+ if(!ticketEditorIsAdmin()||!ticketEditorDesign)return null;
+ if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return null;}
+ const value=(explicitValue||$("ticketAddElement").value).split(":");
  const kind=value[0],subtype=value[1]||"";
  const logos=ticketEditorDesign.elements.filter(item=>item.type==="logo").length;
- if(kind==="logo"&&logos>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return;}
+ if(kind==="logo"&&logos>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return null;}
  const base={id:crypto.randomUUID(),x:10,y:18,w:35,h:10,z:Math.max(0,...ticketEditorDesign.elements.map(item=>Number(item.z)||0))+1};
  let item;
  if(kind==="field")item={...base,type:"field",field:subtype,fontSize:24,fontFamily:"Arial",fontWeight:"700",color:"#ffffff",align:"left",valign:"middle"};
  else if(kind==="text")item={...base,type:"text",text:"Escriba su texto",fontSize:24,fontFamily:"Arial",fontWeight:"600",color:"#ffffff",align:"left",valign:"middle"};
  else if(kind==="logo")item={...base,type:"logo",source:subtype,fit:"contain",w:14,h:18,backgroundColor:"#ffffff"};
+ else if(kind==="image")item={...base,type:"image",src:"",fit:"contain",w:28,h:24,borderColor:"#ffffff",borderWidth:0,radius:0};
  else if(kind==="qr")item={...base,type:"qr",w:18,h:28,backgroundColor:"#ffffff",borderColor:"#ffffff",borderWidth:1,radius:2};
  else item={...base,type:"shape",shape:subtype||"rect",w:20,h:12,fill:"#83b6d0",stroke:"#ffffff",strokeWidth:0,radius:2};
  ticketEditorDesign.elements.push(item);ticketEditorSelectedId=item.id;
- renderTicketEditorStage();renderTicketInspector();
+ renderTicketEditorStage();renderTicketInspector();renderTicketLayers();ticketEditorCommitHistory();
  say("ticketEditorMessage","Elemento añadido al lienzo. Puede moverlo y ajustar su tamaño.");
+ return item.id;
 }
 function duplicateTicketEditorElement(){
  const source=selectedTicketEditorElement();if(!source||!ticketEditorIsAdmin())return;
