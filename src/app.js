@@ -901,7 +901,7 @@ function addTicketEditorElement(explicitValue){
  return item.id;
 }
 function duplicateTicketEditorElement(){
- const source=selectedTicketEditorElement();if(!source||!ticketEditorIsAdmin())return;
+ const source=selectedTicketEditorElement();if(!source||source.locked||!ticketEditorIsAdmin())return;
  if(ticketEditorDesign.elements.length>=64){say("ticketEditorMessage","La plantilla admite un máximo de 64 elementos.",true);return;}
  if(source.type==="logo"&&ticketEditorDesign.elements.filter(item=>item.type==="logo").length>=8){say("ticketEditorMessage","La plantilla admite un máximo de 8 logotipos.",true);return;}
  const copy={...cloneTicketDesign(source),id:crypto.randomUUID(),x:Math.min(100-source.w,source.x+3),y:Math.min(100-source.h,source.y+3),z:Math.max(...ticketEditorDesign.elements.map(item=>Number(item.z)||0))+1};
@@ -909,7 +909,7 @@ function duplicateTicketEditorElement(){
  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
 function deleteTicketEditorElement(){
- if(!selectedTicketEditorElement()||!ticketEditorIsAdmin())return;
+ const selected=selectedTicketEditorElement();if(!selected||selected.locked||!ticketEditorIsAdmin())return;
  ticketEditorDesign.elements=ticketEditorDesign.elements.filter(item=>item.id!==ticketEditorSelectedId);
  ticketEditorSelectedId="";ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
 }
