@@ -467,6 +467,186 @@ function cloneTicketDesign(value){return JSON.parse(JSON.stringify(value));}
 function selectedTicketEditorElement(){
  return ticketEditorDesign?.elements?.find(item=>item.id===ticketEditorSelectedId)||null;
 }
+function ticketEditorCommitHistory(){
+ if(!ticketEditorDesign)return;
+ const snapshot=JSON.stringify(ticketEditorDesign);
+ if(ticketEditorHistoryIndex>=0&&ticketEditorHistory[ticketEditorHistoryIndex]===snapshot){updateTicketEditorHistoryButtons();return;}
+ ticketEditorHistory=ticketEditorHistory.slice(0,ticketEditorHistoryIndex+1);
+ ticketEditorHistory.push(snapshot);
+ if(ticketEditorHistory.length>ticketEditorHistoryLimit)ticketEditorHistory.shift();
+ ticketEditorHistoryIndex=ticketEditorHistory.length-1;
+ updateTicketEditorHistoryButtons();
+}
+function ticketEditorResetHistory(){
+ ticketEditorHistory=[JSON.stringify(ticketEditorDesign)];
+ ticketEditorHistoryIndex=0;updateTicketEditorHistoryButtons();
+}
+function updateTicketEditorHistoryButtons(){
+ const undo=$("ticketUndoBtn"),redo=$("ticketRedoBtn");
+ if(!undo||!redo)return;
+ undo.disabled=ticketEditorHistoryIndex<=0;
+ redo.disabled=ticketEditorHistoryIndex<0||ticketEditorHistoryIndex>=ticketEditorHistory.length-1;
+}
+function ticketEditorUndo(){
+ if(ticketEditorHistoryIndex<=0)return;
+ ticketEditorHistoryIndex--;
+ ticketEditorDesign=normalizeTicketDesign(JSON.parse(ticketEditorHistory[ticketEditorHistoryIndex]));
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();updateTicketEditorHistoryButtons();
+ say("ticketEditorMessage","Cambio deshecho.");
+}
+function ticketEditorRedo(){
+ if(ticketEditorHistoryIndex>=ticketEditorHistory.length-1)return;
+ ticketEditorHistoryIndex++;
+ ticketEditorDesign=normalizeTicketDesign(JSON.parse(ticketEditorHistory[ticketEditorHistoryIndex]));
+ renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();updateTicketEditorHistoryButtons();
+ say("ticketEditorMessage","Cambio recuperado.");
+}
+function ticketElementLabel(element){
+ if(element.type==="field")return ticketFieldLabels[element.field]||"Dato automático";
+ if(element.type==="text")return String(element.text||"Texto").slice(0,26);
+ if(element.type==="logo")return "Logotipo · "+({institution:"Institucional",project:"Proyecto",partner:"Aliado",custom:"Personalizado"}[element.source]||"Imagen");
+ if(element.type==="image")return "Imagen";
+ if(element.type==="qr")return "Código QR";
+ if(element.type==="shape")return ({rect:"Rectángulo",circle:"Círculo",line:"Línea",triangle:"Triángulo",star:"Estrella",pill:"Cápsula"}[element.shape]||"Forma");
+ return "Elemento";
+}
+function renderTicketLayers(){
+ const host=$("ticketLayerList");if(!host||!ticketEditorDesign)return;
+ const layers=[...ticketEditorDesign.elements].sort((a,b)=>(Number(b.z)||0)-(Number(a.z)||0));
+ $("ticketLayerCount").textContent=layers.length;
+ if(!layers.length){host.innerHTML='<p class="muted">Añada elementos desde la biblioteca.</p>';return;}
+ host.innerHTML=layers.map(item=>{
+  const active=item.id===ticketEditorSelectedId;
+  const icon={field:"T",text:"T",logo:"▧",image:"▧",qr:"▦",shape:"◇"}[item.type]||"•";
+  return '<div class="ticket-layer-row '+(active?"active":"")+' '+(item.hidden?"is-hidden":"")+'" data-ticket-layer="'+escapeHtml(item.id)+'">'+
+   '<button type="button" class="ticket-layer-name" data-ticket-layer-select="'+escapeHtml(item.id)+'" title="'+escapeHtml(ticketElementLabel(item))+'">'+
+   '<span class="ticket-layer-icon">'+icon+'</span><span>'+escapeHtml(ticketElementLabel(item))+'</span></button>'+
+   '<button type="button" class="ticket-layer-toggle" data-ticket-layer-action="visibility" data-ticket-layer-id="'+escapeHtml(item.id)+'" title="'+(item.hidden?"Mostrar":"Ocultar")+'">'+(item.hidden?"◌":"◉")+'</button>'+
+   '<button type="button" class="ticket-layer-toggle" data-ticket-layer-action="lock" data-ticket-layer-id="'+escapeHtml(item.id)+'" title="'+(item.locked?"Desbloquear":"Bloquear")+'">'+(item.locked?"▣":"◇")+'</button></div>';
+ }).join("");
+}
+function ticketEditorSelectLayer(id){
+ const item=ticketEditorDesign?.elements.find(element=>element.id===id);if(!item)return;
+ ticketEditorSelectedId=id;renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+}
+function handleTicketLayerClick(ev){
+ const action=ev.target.closest("[data-ticket-layer-action]");
+ if(action){
+  const id=action.dataset.ticketLayerId,item=ticketEditorDesign?.elements.find(element=>element.id===id);
+  if(!item||!ticketEditorIsAdmin())return;
+  if(action.dataset.ticketLayerAction==="visibility")item.hidden=!item.hidden;
+  if(action.dataset.ticketLayerAction==="lock")item.locked=!item.locked;
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketLayers();renderTicketInspector();return;
+ }
+ const select=ev.target.closest("[data-ticket-layer-select]");
+ if(select)ticketEditorSelectLayer(select.dataset.ticketLayerSelect);
+}
+function ticketEditorReorderLayers(direction){
+ const selected=selectedTicketEditorElement();if(!selected||!ticketEditorIsAdmin())return;
+ const sorted=[...ticketEditorDesign.elements].sort((a,b)=>(Number(a.z)||0)-(Number(b.z)||0));
+ const index=sorted.findIndex(item=>item.id===selected.id),next=index+(direction==="front"?1:-1);
+ if(next<0||next>=sorted.length)return;
+ [sorted[index],sorted[next]]=[sorted[next],sorted[index]];
+ sorted.forEach((item,i)=>item.z=i+1);ticketEditorDesign.elements=sorted;
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketLayers();
+}
+function ticketEditorAlign(axis){
+ const item=selectedTicketEditorElement();if(!item||!ticketEditorIsAdmin())return;
+ if(axis==="center")item.x=(100-item.w)/2;
+ if(axis==="middle")item.y=(100-item.h)/2;
+ ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();
+}
+function ticketEditorSetZoom(value){
+ ticketEditorZoom=Math.max(.35,Math.min(1.5,value));
+ $("ticketZoomLabel").textContent=Math.round(ticketEditorZoom*100)+"%";
+ scaleTicketEditorStage();
+}
+function ticketEditorZoomFit(){
+ ticketEditorSetZoom(1);
+ const wrap=$("ticketEditorStage").parentElement;
+ wrap.scrollTop=0;wrap.scrollLeft=0;
+}
+function ticketEditorAddFromLibrary(value){
+ if(value==="text-title"||value==="text-subtitle"||value==="text-eyebrow"){
+  const id=addTicketEditorElement("text");
+  const item=ticketEditorDesign.elements.find(element=>element.id===id);
+  if(item){
+   if(value==="text-title"){item.text="Título principal";item.fontSize=48;item.fontWeight="800";item.w=65;item.h=17;}
+   if(value==="text-subtitle"){item.text="Subtítulo o mensaje";item.fontSize=27;item.fontWeight="400";item.w=70;item.h=12;}
+   if(value==="text-eyebrow"){item.text="TEXTO DE CONTEXTO";item.fontSize=15;item.fontWeight="700";item.letterSpacing=3;item.w=65;item.h=7;}
+   ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+  }
+  return;
+ }
+ $("ticketAddElement").value=value;
+ addTicketEditorElement();
+}
+function createBlankTicketDesign(){
+ const design=createDefaultTicketDesign();
+ design.elements=[];design.backgroundType="solid";design.backgroundColor="#ffffff";
+ design.backgroundColor2="#ffffff";design.backgroundImage="";design.pattern="none";
+ design.cornerStyle="square";design.borderWidthMm=0;
+ return design;
+}
+function createConfluenceTicketDesign(){
+ const d=createBlankTicketDesign();
+ d.widthMm=200;d.heightMm=110;d.backgroundType="gradient";
+ d.backgroundColor="#07528c";d.backgroundColor2="#e9a04c";d.gradientAngle=180;
+ d.cornerStyle="rounded";d.cornerRadiusMm=4;d.borderWidthMm=.5;d.borderColor="#ffffff";
+ const add=(type,props)=>d.elements.push({id:crypto.randomUUID(),type,z:d.elements.length+1,...props});
+ add("shape",{shape:"triangle",x:0,y:0,w:28,h:18,fill:"#8ed1f0",stroke:"#8ed1f0",opacity:.24,rotation:180});
+ add("shape",{shape:"triangle",x:10,y:0,w:18,h:14,fill:"#ffffff",stroke:"#ffffff",opacity:.16,rotation:0});
+ add("shape",{shape:"circle",x:84,y:66,w:25,h:40,fill:"#ffd15b",stroke:"#ffd15b",opacity:.42});
+ add("shape",{shape:"circle",x:0,y:76,w:20,h:27,fill:"#ffe58a",stroke:"#ffe58a",opacity:.35});
+ add("shape",{shape:"line",x:8,y:67,w:84,h:1,stroke:"#ffffff",strokeWidth:.25,opacity:.8});
+ add("text",{text:"ENCUENTRO DE JUVENTUDES · VALPARAÍSO 2026",x:7,y:8,w:64,h:5,fontSize:13,fontWeight:"700",letterSpacing:2,color:"#ffffff",align:"left",valign:"middle"});
+ add("field",{field:"eventName",x:7,y:15,w:59,h:12,fontSize:45,fontWeight:"800",color:"#ffffff",align:"left",valign:"middle"});
+ add("text",{text:"El puerto que une juventudes",x:7,y:28,w:58,h:7,fontSize:22,fontWeight:"400",color:"#ffffff",align:"left"});
+ add("logo",{source:"institution",x:7,y:38,w:18,h:8,fit:"contain"});
+ add("logo",{source:"project",x:27,y:38,w:18,h:8,fit:"contain"});
+ add("qr",{x:77,y:12,w:16,h:24,backgroundColor:"#ffffff",borderColor:"#ffffff",borderWidth:1,radius:2});
+ add("shape",{shape:"pill",x:75,y:38,w:20,h:5,fill:"#ffe66d",stroke:"#ffe66d",opacity:1,radius:20});
+ add("field",{field:"accessLabel",x:76,y:38.5,w:18,h:4,fontSize:11,fontWeight:"800",color:"#113b62",align:"center"});
+ add("text",{text:"ENTRADA PERSONAL",x:8,y:50,w:35,h:5,fontSize:12,fontWeight:"700",letterSpacing:3,color:"#ffffff"});
+ add("field",{field:"attendeeName",x:8,y:56,w:42,h:11,fontSize:31,fontWeight:"800",color:"#ffffff"});
+ add("field",{field:"organization",x:8,y:66,w:42,h:7,fontSize:18,fontWeight:"400",color:"#ffffff"});
+ add("shape",{shape:"line",x:53,y:52,w:1,h:17,stroke:"#ffffff",strokeWidth:.25});
+ add("text",{text:"Nos unimos por\nlas juventudes",x:57,y:54,w:36,h:14,fontSize:23,fontWeight:"800",italic:true,color:"#ffffff",align:"center"});
+ add("shape",{shape:"line",x:7,y:77,w:86,h:1,stroke:"#ffffff",strokeWidth:.25,opacity:.8});
+ add("field",{field:"date",x:9,y:83,w:25,h:9,fontSize:14,fontWeight:"700",color:"#ffffff"});
+ add("field",{field:"time",x:39,y:83,w:20,h:9,fontSize:14,fontWeight:"700",color:"#ffffff"});
+ add("field",{field:"place",x:67,y:83,w:27,h:10,fontSize:13,fontWeight:"700",color:"#ffffff"});
+ return d;
+}
+function applyTicketEditorPreset(preset){
+ if(!ticketEditorIsAdmin())return;
+ ticketEditorDesign=preset==="confluence"?createConfluenceTicketDesign():createBlankTicketDesign();
+ ticketEditorTemplateId="";ticketEditorSelectedId="";
+ $("ticketEditorName").value=preset==="confluence"?"Encuentro juvenil · Editorial":"";
+ $("ticketEditorCopyBtn").classList.add("hidden");$("ticketEditorDeleteBtn").classList.add("hidden");
+ ticketEditorResetHistory();renderTicketEditorControls();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+ say("ticketEditorMessage",preset==="confluence"?"Composición base creada. Reemplace los logotipos y ajuste los datos, colores y posiciones.":"Lienzo vacío listo. Añada textos, datos automáticos, formas, imágenes y QR.");
+}
+function ticketEditorZoomChange(delta){ticketEditorSetZoom(ticketEditorZoom+delta);}
+function ticketEditorKeydown(ev){
+ if($("ticketEditorPanel").classList.contains("hidden")||!ticketEditorIsAdmin())return;
+ const target=ev.target,typing=target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable);
+ const mod=ev.metaKey||ev.ctrlKey;
+ if(mod&&ev.key.toLowerCase()==="z"){ev.preventDefault();if(ev.shiftKey)ticketEditorRedo();else ticketEditorUndo();return;}
+ if(mod&&ev.key.toLowerCase()==="y"){ev.preventDefault();ticketEditorRedo();return;}
+ if(typing)return;
+ if(mod&&ev.key.toLowerCase()==="d"){ev.preventDefault();duplicateTicketEditorElement();return;}
+ if(ev.key==="Delete"||ev.key==="Backspace"){ev.preventDefault();deleteTicketEditorElement();return;}
+ if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(ev.key)){
+  const item=selectedTicketEditorElement();if(!item||item.locked)return;
+  ev.preventDefault();const step=ev.shiftKey?1:.2;
+  if(ev.key==="ArrowLeft")item.x=Math.max(0,item.x-step);
+  if(ev.key==="ArrowRight")item.x=Math.min(100-item.w,item.x+step);
+  if(ev.key==="ArrowUp")item.y=Math.max(0,item.y-step);
+  if(ev.key==="ArrowDown")item.y=Math.min(100-item.h,item.y+step);
+  ticketEditorCommitHistory();renderTicketEditorStage();renderTicketInspector();renderTicketLayers();
+ }
+}
 function ticketEditorIsAdmin(){return currentProfile?.role==="admin";}
 function refreshTicketTemplateOptions(){
  const select=$("ticketTemplate");if(!select)return;
